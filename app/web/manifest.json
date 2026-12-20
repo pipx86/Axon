@@ -1,12 +1,12 @@
 {
-    "name": "Axon — Куда поставить броню?",
+    "name": "Axon — Журнал на каждый день",
     "short_name": "Axon",
     "lang": "ru",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#193ED3",
     "theme_color": "#193ED3",
-    "description": "Выпуск № 01. Изучи схему самолёта и проверь свою версию за две минуты.",
+    "description": "Три задания в день: внимание, память и логика. Проверь свою версию и узнай, что упустил.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

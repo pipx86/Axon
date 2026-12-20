@@ -1,7 +1,7 @@
 name: axon
-description: "Axon — интерактивный журнал. Выпуск № 01: Куда поставить броню?"
+description: "Axon — ежедневный интерактивный журнал для внимания, памяти и мышления."
 publish_to: 'none'
-version: 0.1.0+1
+version: 1.0.0+2
 
 environment:
   sdk: ^3.14.3
