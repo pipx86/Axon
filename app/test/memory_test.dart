@@ -1,0 +1,206 @@
+import 'package:axon/features/memory/memory.dart';
+import 'package:axon/features/memory/scene.dart';
+import 'package:axon/training/exercise.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() async {
+    for (final (family, files) in [
+      ('Oswald', ['Oswald-700']),
+      ('Onest', ['Onest-400', 'Onest-700']),
+      ('IBM Plex Mono', ['IBMPlexMono-Bold']),
+    ]) {
+      final loader = FontLoader(family);
+      for (final file in files) {
+        loader.addFont(rootBundle.load('assets/fonts/$file.ttf'));
+      }
+      await loader.load();
+    }
+  });
+
+  test('A seed restores the scene, question order and all alternatives', () {
+    for (final level in [1, 2, 3]) {
+      final descriptions = <String>{};
+      for (final seed in [0, 27, 445, 0x7fffffff]) {
+        final scene = StationScene(seed: seed, level: level);
+        final replay = StationScene(seed: seed, level: level);
+        descriptions.add(scene.description);
+        expect(replay.description, scene.description);
+        expect(
+          replay.questions.map((q) => q.detail),
+          scene.questions.map((q) => q.detail),
+        );
+        expect(
+          replay.questions.map((q) => q.options),
+          scene.questions.map((q) => q.options),
+        );
+      }
+      expect(descriptions, hasLength(4));
+    }
+  });
+
+  test('Every item is distinct and solvable, including clock and reversed sign pairs', () {
+    for (final level in [1, 2, 3]) {
+      for (var seed = 0; seed < 80; seed++) {
+        final scene = StationScene(seed: seed, level: level);
+        final details = scene.questions.map((q) => q.detail).toSet();
+        expect(details, hasLength(2 * level + 1));
+        expect(scene.questions, hasLength(details.length));
+        final fine = details.intersection({
+          Detail.clock,
+          Detail.birds,
+          Detail.sticker,
+        });
+        expect(fine, hasLength([0, 2, 3][level - 1]));
+        for (final question in scene.questions) {
+          final options = question.options;
+          expect(options.toSet(), hasLength(options.length));
+          expect(options, contains(scene.answer(question.detail)));
+          expect(options.length, greaterThanOrEqualTo(2));
+          if (question.detail == Detail.clock) {
+            for (final time in options) {
+              expect(time, matches(RegExp(r'^([1-9]|1[0-2]):(00|15|45)$')));
+            }
+            expect(
+              options,
+              contains(
+                '${scene.hour}:${scene.minute.toString().padLeft(2, '0')}',
+              ),
+            );
+          }
+          if (level == 3 && question.detail == Detail.sign) {
+            expect(
+              options,
+              contains('${scene.number % 10}${scene.number ~/ 10}'),
+            );
+          }
+        }
+      }
+    }
+  });
+
+  Future<void> open(
+    WidgetTester tester,
+    ExerciseSession session, {
+    double scale = 1,
+  }) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: TextScaler.linear(scale),
+            disableAnimations: true,
+          ),
+          child: child!,
+        ),
+        home: MemoryExercise(session: session),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> press(
+    WidgetTester tester,
+    String label, {
+    bool twice = false,
+  }) async {
+    final control = find.text(label, skipOffstage: false);
+    await tester.ensureVisible(control);
+    await tester.pumpAndSettle();
+    await tester.tap(control);
+    if (twice) await tester.tap(control);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets(
+    'Closing the picture also removes its description; exit does not score',
+    (tester) async {
+      var exits = 0;
+      final results = <ExerciseScore>[];
+      final session = ExerciseSession(
+        track: Track.memory,
+        seed: 0,
+        level: 1,
+        daily: false,
+        onExit: () => exits++,
+        onComplete: results.add,
+      );
+      final scene = StationScene(seed: session.seed, level: session.level);
+      await open(tester, session);
+      final description = find.bySemanticsLabel(scene.description);
+      expect(description, findsOneWidget);
+      await press(tester, 'Закрыть кадр');
+      expect(description, findsNothing);
+      for (final q in scene.questions.skip(1)) {
+        expect(find.text(q.detail.prompt.toUpperCase()), findsNothing);
+      }
+      await tester.tap(find.byType(IconButton));
+      await tester.pumpAndSettle();
+      expect(exits, 1);
+      expect(results, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'Large text: confirm once, reveal all evidence, finish only at the end',
+    (tester) async {
+      final results = <ExerciseScore>[];
+      final session = ExerciseSession(
+        track: Track.memory,
+        seed: 0x7fffffff,
+        level: 3,
+        daily: true,
+        onExit: () => fail('Unexpected exit'),
+        onComplete: results.add,
+      );
+      final scene = StationScene(seed: session.seed, level: session.level);
+      await open(tester, session, scale: 1.65);
+      await press(tester, 'Закрыть кадр');
+      final wrong = <String>[];
+      for (final (index, question) in scene.questions.indexed) {
+        expect(find.text(question.detail.prompt.toUpperCase()), findsOneWidget);
+        expect(find.bySemanticsLabel(scene.description), findsNothing);
+        final action = find.byType(FilledButton, skipOffstage: false);
+        expect(tester.widget<FilledButton>(action).enabled, isFalse);
+        final correct = scene.answer(question.detail);
+        final other = question.options.firstWhere(
+          (option) => option != correct,
+        );
+        await press(tester, other);
+        if (index.isEven) {
+          await press(tester, correct);
+        } else {
+          wrong.add(other);
+        }
+        await press(
+          tester,
+          index == scene.questions.length - 1 ? 'Сверить с кадром' : 'Дальше',
+          twice: true,
+        );
+      }
+      expect(results, isEmpty);
+      expect(find.bySemanticsLabel(scene.description), findsOneWidget);
+      for (final question in scene.questions) {
+        expect(
+          find.text(question.detail.caption.toUpperCase()),
+          findsOneWidget,
+        );
+        expect(find.text(scene.answer(question.detail)), findsWidgets);
+      }
+      for (final response in wrong) {
+        expect(find.text('Твой ответ: $response'), findsWidgets);
+      }
+      expect(find.text('Верно'), findsNWidgets(4));
+      await press(tester, session.finishLabel, twice: true);
+      expect(results.single.correct, 4);
+      expect(results.single.total, 7);
+    },
+  );
+}

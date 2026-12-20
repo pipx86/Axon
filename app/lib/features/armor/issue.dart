@@ -1,17 +1,17 @@
-import 'dart:math' as math;
-
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../design/journal.dart';
 import '../../design/palette.dart';
+import '../../design/paper.dart';
+import '../../training/exercise.dart';
 import 'armor.dart';
 import 'artwork.dart';
 
 class ArmorIssue extends StatelessWidget {
-  const ArmorIssue({super.key, required this.controller});
+  const ArmorIssue({super.key, required this.controller, this.session});
 
   final ArmorController controller;
+  final ExerciseSession? session;
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
@@ -28,64 +28,13 @@ class ArmorIssue extends StatelessWidget {
         onPopInvokedWithResult: (popped, result) {
           if (!popped) controller.back();
         },
-        child: AnnotatedRegion<SystemUiOverlayStyle>(
-          value: cover ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
-          child: Scaffold(
-            backgroundColor: const Color(0xFFD6D3CA),
-            body: LayoutBuilder(
-              builder: (context, bounds) {
-                final wide = bounds.maxWidth >= 500;
-                final width = wide
-                    ? (bounds.maxHeight * .52).clamp(340.0, 440.0)
-                    : math.min(bounds.maxWidth, 440.0);
-                return Center(
-                  child: Container(
-                    width: width,
-                    height: bounds.maxHeight,
-                    decoration: BoxDecoration(
-                      color: background,
-                      boxShadow: wide
-                          ? const [
-                              BoxShadow(
-                                color: Color(0x2917170F),
-                                blurRadius: 60,
-                              ),
-                            ]
-                          : null,
-                    ),
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        SafeArea(
-                          child: DefaultTextStyle(
-                            style: TextStyle(
-                              fontFamily: 'Onest',
-                              color: cover ? InkColors.cream : InkColors.ink,
-                              fontSize: (width * .0415).clamp(15.0, 18.0),
-                              height: 1.33,
-                            ),
-                            child: _Page(
-                              key: ValueKey(state.step),
-                              state: state,
-                              controller: controller,
-                            ),
-                          ),
-                        ),
-                        const IgnorePointer(
-                          child: ExcludeSemantics(
-                            child: Image(
-                              image: AssetImage('assets/grain.png'),
-                              repeat: ImageRepeat.repeat,
-                              fit: BoxFit.none,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
+        child: Paper(
+          background: background,
+          child: _Page(
+            key: ValueKey(state.step),
+            state: state,
+            controller: controller,
+            session: session,
           ),
         ),
       );
@@ -94,10 +43,28 @@ class ArmorIssue extends StatelessWidget {
 }
 
 class _Page extends StatelessWidget {
-  const _Page({super.key, required this.state, required this.controller});
+  const _Page({
+    super.key,
+    required this.state,
+    required this.controller,
+    required this.session,
+  });
 
   final ArmorState state;
   final ArmorController controller;
+  final ExerciseSession? session;
+
+  void _finish() {
+    final correct = controller.firstAnswerCorrect;
+    controller.finish();
+    session?.onComplete(
+      ExerciseScore(
+        correct: correct ? 1 : 0,
+        total: 1,
+        insight: 'Когда видишь только успешные примеры, спроси: кто не попал в выборку?',
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -129,7 +96,7 @@ class _Page extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (cover) ...[
-                    Masthead.cover(width: width),
+                    Masthead.cover(width: width, daily: session != null),
                     SizedBox(height: gap),
                     Wrap(
                       alignment: WrapAlignment.spaceBetween,
@@ -137,13 +104,18 @@ class _Page extends StatelessWidget {
                       runSpacing: 4,
                       children: [
                         const Caption('Ловушки мышления'),
-                        Caption(switch (progress) {
-                          Progress.fresh => '2 мин',
-                          Progress.saving => 'Сохранение…',
-                          Progress.completed => 'Пройдено',
-                          Progress.readFailed => 'Прогресс недоступен',
-                          Progress.writeFailed => 'Прогресс не сохранён',
-                        }),
+                        Caption(
+                          session != null
+                              ? '2 мин'
+                              : switch (progress) {
+                                  Progress.fresh => '2 мин',
+                                  Progress.saving => 'Сохранение…',
+                                  Progress.completed => 'Пройдено',
+                                  Progress.readFailed => 'Прогресс недоступен',
+                                  Progress.writeFailed =>
+                                    'Прогресс не сохранён',
+                                },
+                        ),
                       ],
                     ),
                     SizedBox(height: gap * .75),
@@ -171,7 +143,7 @@ class _Page extends StatelessWidget {
                     IssueAction(
                       zone != null
                           ? 'Продолжить расследование'
-                          : progress == Progress.completed
+                          : session == null && progress == Progress.completed
                           ? 'Пройти ещё раз'
                           : 'Начать расследование',
                       controller.start,
@@ -264,7 +236,10 @@ class _Page extends StatelessWidget {
                         ),
                       ),
                       SizedBox(height: gap),
-                      IssueAction('Вернуться на обложку', controller.finish),
+                      IssueAction(
+                        session?.finishLabel ?? 'Вернуться на обложку',
+                        _finish,
+                      ),
                     ],
                   ],
                 ],

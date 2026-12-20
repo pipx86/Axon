@@ -44,7 +44,7 @@ class Headline extends StatelessWidget {
 }
 
 class Masthead extends StatelessWidget {
-  const Masthead.cover({super.key, required this.width})
+  const Masthead.cover({super.key, required this.width, required this.daily})
     : back = null,
       reveal = false;
 
@@ -53,9 +53,10 @@ class Masthead extends StatelessWidget {
     required this.width,
     required this.back,
     required this.reveal,
-  });
+  }) : daily = false;
 
   final double width;
+  final bool daily;
   final VoidCallback? back;
   final bool reveal;
 
@@ -68,13 +69,21 @@ class Masthead extends StatelessWidget {
       ),
       child: back == null
           ? Padding(
-              padding: EdgeInsets.only(bottom: width * .034),
+              padding: const EdgeInsets.only(bottom: 4),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Wordmark(width: width * .28),
                   const SizedBox(width: 8),
-                  const Flexible(child: Caption('Выпуск № 01')),
+                  Flexible(
+                    child: Caption(daily ? '03/03 · Логика' : 'Выпуск № 01'),
+                  ),
+                  if (Navigator.canPop(context))
+                    IconButton(
+                      tooltip: 'В журнал',
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.close, color: InkColors.cream),
+                    ),
                 ],
               ),
             )

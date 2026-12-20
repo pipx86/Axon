@@ -1,0 +1,220 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+
+import 'exercise.dart';
+
+// Calendar days, not elapsed 24-hour periods: DST must not break a streak.
+int dayOf(DateTime local) => DateTime.utc(
+  local.year,
+  local.month,
+  local.day,
+).difference(DateTime.utc(1970)).inDays;
+
+DateTime dateOf(int day) => DateTime.utc(1970).add(Duration(days: day));
+
+abstract interface class JournalStore {
+  Future<String?> readLog();
+  Future<void> writeLog(String data);
+  Future<void> eraseLog();
+}
+
+@immutable
+class Attempt {
+  const Attempt(this.level, this.score, this.seconds);
+
+  final int level;
+  final ExerciseScore score;
+  final int seconds;
+
+  int get accuracy => (100 * score.correct / score.total).round();
+
+  List<Object> encode() => [
+    level,
+    score.correct,
+    score.total,
+    seconds,
+    score.insight,
+  ];
+
+  static Attempt decode(Object? data) {
+    if (data
+        case [int level, int correct, int total, int seconds, String insight]
+        when level >= 1 &&
+            level <= 3 &&
+            total > 0 &&
+            correct >= 0 &&
+            correct <= total &&
+            seconds >= 0) {
+      return Attempt(
+        level,
+        ExerciseScore(correct: correct, total: total, insight: insight),
+        seconds,
+      );
+    }
+    throw const FormatException('Неверные данные задания');
+  }
+}
+
+@immutable
+class Edition {
+  const Edition(this.day, this.attempts);
+
+  final int day;
+  final List<Attempt> attempts;
+
+  bool get complete => attempts.length == Track.values.length;
+  int get seconds => attempts.fold(0, (n, item) => n + item.seconds);
+  int get correct => attempts.fold(0, (n, item) => n + item.score.correct);
+  int get total => attempts.fold(0, (n, item) => n + item.score.total);
+  int get accuracy => total == 0 ? 0 : (100 * correct / total).round();
+}
+
+class JournalLog extends ChangeNotifier {
+  JournalLog(this._store);
+
+  final JournalStore _store;
+  final _days = <int, Edition>{};
+  Future<void> _writes = Future.value();
+  bool _readFailed = false;
+  bool _writeFailed = false;
+
+  bool get readFailed => _readFailed;
+  bool get writeFailed => _writeFailed;
+  Edition edition(int day) => _days[day] ?? Edition(day, const []);
+
+  List<Edition> completedThrough(int day) =>
+      _days.values.where((item) => item.complete && item.day <= day).toList()
+        ..sort((a, b) => b.day.compareTo(a.day));
+
+  // The aircraft is the reader's first investigation, not a daily repeat.
+  bool firstCase(int day) =>
+      !_days.values.any((e) => e.day < day && e.complete);
+
+  int levelFor(Track track, int day) {
+    Attempt? latest;
+    for (final entry in _lastTwo(day)) {
+      final a = entry.attempts[track.index];
+      if (latest == null) {
+        if (a.accuracy < 50) return a.level > 1 ? a.level - 1 : 1;
+        if (a.accuracy < 80 || a.level == 3) return a.level;
+        latest = a;
+      } else {
+        return a.level == latest.level && a.accuracy >= 80
+            ? latest.level + 1
+            : latest.level;
+      }
+    }
+    return latest?.level ?? 1;
+  }
+
+  Iterable<Edition> _lastTwo(int day) sync* {
+    Edition? first;
+    Edition? second;
+    for (final entry in _days.values) {
+      if (!entry.complete || entry.day >= day) continue;
+      if (first == null || entry.day > first.day) {
+        second = first;
+        first = entry;
+      } else if (second == null || entry.day > second.day) {
+        second = entry;
+      }
+    }
+    if (first != null) yield first;
+    if (second != null) yield second;
+  }
+
+  int streak(int day) {
+    var date = edition(day).complete ? day : day - 1;
+    var count = 0;
+    while (_days[date]?.complete ?? false) {
+      count++;
+      date--;
+    }
+    return count;
+  }
+
+  int bestStreak(int day) {
+    var best = 0;
+    var run = 0;
+    int? newer;
+    for (final e in completedThrough(day)) {
+      run = newer == e.day + 1 ? run + 1 : 1;
+      if (run > best) best = run;
+      newer = e.day;
+    }
+    return best;
+  }
+
+  Future<void> restore() async {
+    try {
+      final raw = await _store.readLog();
+      if (raw == null) return;
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map<String, dynamic>) throw const FormatException();
+      final restored = <int, Edition>{};
+      for (final entry in decoded.entries) {
+        final day = int.parse(entry.key);
+        final items = entry.value;
+        if (day.abs() > 1000000 ||
+            items is! List ||
+            items.isEmpty ||
+            items.length > Track.values.length) {
+          throw const FormatException();
+        }
+        restored[day] = Edition(
+          day,
+          List.unmodifiable(items.map(Attempt.decode)),
+        );
+      }
+      _days.addAll(restored);
+    } on Exception {
+      // Never replace an unreadable history with an empty one.
+      _readFailed = true;
+    }
+  }
+
+  /// Each exercise owns exactly one slot. Back, replays and stale callbacks
+  /// cannot replace a first score or advance a different slot.
+  void record(int day, Track track, Attempt attempt) {
+    final current = edition(day);
+    if (current.attempts.length != track.index) return;
+    _days[day] = Edition(
+      day,
+      List.unmodifiable([...current.attempts, attempt]),
+    );
+    if (!_readFailed) _save();
+    notifyListeners();
+  }
+
+  Future<void> get saved => _writes;
+
+  Future<void> _save() {
+    final snapshot = jsonEncode({
+      for (final item in _days.values)
+        '${item.day}': item.attempts.map((a) => a.encode()).toList(),
+    });
+    // Serialise device writes, including retries, to keep the newest checkpoint.
+    return _writes = _writes.then((_) async {
+      final wasFailed = _writeFailed;
+      try {
+        await _store.writeLog(snapshot);
+        _writeFailed = false;
+      } on Exception {
+        _writeFailed = true;
+      }
+      if (wasFailed != _writeFailed) notifyListeners();
+    });
+  }
+
+  Future<void> retry() => _save();
+
+  Future<void> clear() async {
+    await _writes;
+    await _store.eraseLog();
+    _days.clear();
+    _readFailed = false;
+    _writeFailed = false;
+    notifyListeners();
+  }
+}

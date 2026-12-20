@@ -1,0 +1,99 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../training/exercise.dart';
+import 'journal.dart';
+import 'palette.dart';
+import 'paper.dart';
+
+class ExerciseSheet extends StatelessWidget {
+  const ExerciseSheet({
+    super.key,
+    required this.session,
+    required this.title,
+    required this.child,
+    this.action,
+    this.status,
+    this.background = InkColors.cream,
+  });
+
+  final ExerciseSession session;
+  final String title;
+  final Widget child;
+  final Widget? action;
+  final String? status;
+  final Color background;
+
+  @override
+  Widget build(BuildContext context) => Paper(
+    background: background,
+    child: LayoutBuilder(
+      builder: (context, bounds) {
+        final width = bounds.maxWidth;
+        final gap = bounds.maxHeight < 710 ? 10.0 : 16.0;
+        final ink = DefaultTextStyle.of(context).style.color!;
+        final track = session.track;
+        return CustomScrollView(
+          key: ValueKey((title, status, background)),
+          primary: false,
+          slivers: [
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(width * .052, 6, width * .052, gap),
+              sliver: SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        IconButton(
+                          tooltip: 'Выйти из задания',
+                          onPressed: session.onExit,
+                          padding: EdgeInsets.zero,
+                          alignment: Alignment.centerLeft,
+                          color: ink,
+                          icon: const Icon(Icons.close),
+                        ),
+                        Expanded(
+                          child: Caption(
+                            '${session.daily ? '0${track.index + 1}/03  ' : ''}${track.label}',
+                          ),
+                        ),
+                        if (status != null)
+                          Flexible(
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              child: Caption(status!),
+                            ),
+                          ),
+                      ],
+                    ),
+                    Divider(height: 1.5, thickness: 1.5, color: ink),
+                    SizedBox(height: gap),
+                    Headline(title, width * .096),
+                    SizedBox(height: gap),
+                    child,
+                  ],
+                ),
+              ),
+            ),
+            if (action != null)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      width * .052,
+                      0,
+                      width * .052,
+                      gap + 4,
+                    ),
+                    child: action,
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    ),
+  );
+}

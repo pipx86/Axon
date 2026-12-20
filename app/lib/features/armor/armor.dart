@@ -44,6 +44,18 @@ class ArmorController extends ValueNotifier<ArmorState> {
     : super(const ArmorState(IssueStep.cover, null, Progress.fresh));
 
   final ProgressStore _store;
+  Zone? _firstAnswer;
+
+  bool get firstAnswerCorrect => _firstAnswer == Zone.motors;
+
+  void openCover({bool erase = false}) {
+    _firstAnswer = null;
+    value = ArmorState(
+      IssueStep.cover,
+      null,
+      erase ? Progress.fresh : value.progress,
+    );
+  }
 
   Future<void> restore() async {
     try {
@@ -69,6 +81,7 @@ class ArmorController extends ValueNotifier<ArmorState> {
 
   void check() {
     if (value.step == IssueStep.choice && value.zone != null) {
+      _firstAnswer ??= value.zone;
       value = ArmorState(IssueStep.reveal, value.zone, value.progress);
     }
   }
@@ -83,6 +96,7 @@ class ArmorController extends ValueNotifier<ArmorState> {
 
   Future<void> finish() async {
     if (value.step != IssueStep.reveal) return;
+    _firstAnswer = null;
     final progress = value.progress;
     final save = progress != Progress.completed && progress != Progress.saving;
     value = ArmorState(

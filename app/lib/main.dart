@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'app.dart';
 import 'features/armor/armor.dart';
 import 'progress/progress_store.dart';
+import 'training/journal_log.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -14,7 +15,9 @@ Future<void> main() async {
       yield LicenseEntryWithLineBreaks([font], text);
     }
   });
-  final controller = ArmorController(LocalProgressStore());
-  await controller.restore();
-  runApp(AxonApp(controller: controller));
+  final store = LocalProgressStore();
+  final controller = ArmorController(store);
+  final log = JournalLog(store);
+  await Future.wait([controller.restore(), log.restore()]);
+  runApp(AxonApp(armor: controller, log: log));
 }

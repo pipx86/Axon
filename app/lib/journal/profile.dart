@@ -1,0 +1,208 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../design/journal.dart';
+import '../design/palette.dart';
+import '../design/paper.dart';
+import '../features/armor/armor.dart';
+import '../training/exercise.dart';
+import '../training/journal_log.dart';
+import 'about.dart';
+import 'components.dart';
+import 'format.dart';
+import 'results.dart';
+
+class ProfilePage extends StatelessWidget {
+  const ProfilePage({
+    super.key,
+    required this.log,
+    required this.day,
+    required this.armor,
+  });
+  final JournalLog log;
+  final int day;
+  final ArmorController armor;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: log,
+    builder: (context, _) {
+      final history = log.completedThrough(day);
+      final best = history.fold(
+        0,
+        (peak, e) => e.accuracy > peak ? e.accuracy : peak,
+      );
+      final streak = log.streak(day);
+      void open(Widget page) => Navigator.push(
+        context,
+        MaterialPageRoute<void>(builder: (_) => page),
+      );
+      return Paper(
+        background: InkColors.cream,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(21, 8, 21, 24),
+          children: [
+            PageLine(
+              'Мой прогресс',
+              trailing: IconButton(
+                tooltip: 'Об Axon и данных',
+                onPressed: () => open(AboutAxon(log: log, armor: armor)),
+                icon: const Icon(Icons.settings_outlined),
+              ),
+            ),
+            const SizedBox(height: 20),
+            Headline(
+              streak == 0 ? 'Твоя серия' : '${pluralDays(streak)}\nподряд',
+              44,
+            ),
+            const SizedBox(height: 20),
+            const Caption('Последние 7 дней'),
+            const SizedBox(height: 12),
+            Row(
+              spacing: 4,
+              children: [
+                for (int i = 6; i >= 0; i--)
+                  Expanded(
+                    child: _DayStamp(
+                      edition: log.edition(day - i),
+                      today: i == 0,
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Text(
+              history.isEmpty
+                  ? 'Заверши все три задания дня, чтобы начать серию. Свободные тренировки сюда не входят.'
+                  : 'Серия растёт за полностью пройденные выпуски. Пропущенный день начинает отсчёт заново.',
+            ),
+            const Divider(height: 34, color: InkColors.ink, thickness: 1.5),
+            const Caption('Личные рекорды'),
+            const SizedBox(height: 12),
+            _Metric('Лучшая серия', pluralDays(log.bestStreak(day))),
+            _Metric('Лучшая точность', history.isEmpty ? '—' : '$best%'),
+            _Metric('Всего выпусков', '${history.length}'),
+            const Divider(height: 34, color: InkColors.ink, thickness: 1.5),
+            const Caption('Твой уровень  /  До 3'),
+            const SizedBox(height: 10),
+            for (final track in Track.values)
+              _Metric(track.label, '${log.levelFor(track, day + 1)} из 3'),
+            const SizedBox(height: 10),
+            const Text(
+              'Два выпуска подряд с точностью от 80% в одном направлении повышают его уровень. Ниже 50% — снижают на один. Новый уровень действует со следующего выпуска.',
+              style: TextStyle(fontSize: 14),
+            ),
+            if (history.isNotEmpty) ...[
+              const Divider(height: 34, color: InkColors.ink, thickness: 1.5),
+              const Caption('Последние выпуски'),
+              for (final item in history.take(7))
+                InkWell(
+                  onTap: () => open(ResultsPage(log: log, day: item.day)),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            calendarDate(dateOf(item.day)),
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                        Caption('${item.accuracy}%   ${clock(item.seconds)}'),
+                        const SizedBox(width: 8),
+                        const Icon(Icons.arrow_forward, size: 18),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+            const SizedBox(height: 20),
+            IssueAction(
+              'Об Axon и данных',
+              () => open(AboutAxon(log: log, armor: armor)),
+            ),
+          ],
+        ),
+      );
+    },
+  );
+}
+
+class _Metric extends StatelessWidget {
+  const _Metric(this.label, this.value);
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 5),
+    child: Row(
+      children: [
+        Expanded(child: Text(label)),
+        Expanded(
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            style: const TextStyle(
+              fontSize: 20,
+              height: 1.2,
+              fontWeight: FontWeight.w700,
+              color: InkColors.blue,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _DayStamp extends StatelessWidget {
+  const _DayStamp({required this.edition, required this.today});
+  final Edition edition;
+  final bool today;
+
+  @override
+  Widget build(BuildContext context) {
+    final date = dateOf(edition.day);
+    return Semantics(
+      label: '${calendarDate(date)}: ${edition.attempts.length} из 3',
+      excludeSemantics: true,
+      child: Column(
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Caption(weekdays[date.weekday - 1]),
+          ),
+          const SizedBox(height: 5),
+          AspectRatio(
+            aspectRatio: 1,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: edition.complete
+                    ? InkColors.blue
+                    : edition.attempts.isNotEmpty
+                    ? InkColors.orange
+                    : InkColors.cream,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  width: today ? 2 : 1,
+                  color: today ? InkColors.blue : InkColors.ink,
+                ),
+              ),
+              child: Center(
+                child: edition.complete
+                    ? const Icon(Icons.check, size: 18, color: InkColors.cream)
+                    : FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          '${date.day}',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

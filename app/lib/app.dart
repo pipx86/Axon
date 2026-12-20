@@ -2,16 +2,18 @@ import 'package:material_ui/material_ui.dart';
 
 import 'design/palette.dart';
 import 'features/armor/armor.dart';
-import 'features/armor/issue.dart';
+import 'journal/home.dart';
+import 'training/journal_log.dart';
 
 class AxonApp extends StatelessWidget {
-  const AxonApp({super.key, required this.controller});
+  const AxonApp({super.key, required this.armor, required this.log});
 
-  final ArmorController controller;
+  final ArmorController armor;
+  final JournalLog log;
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'Axon — Куда поставить броню?',
+    title: 'Axon — Журнал на каждый день',
     debugShowCheckedModeBanner: false,
     theme: ThemeData(
       fontFamily: 'Onest',
@@ -20,6 +22,6 @@ class AxonApp extends StatelessWidget {
       colorScheme: ColorScheme.fromSeed(seedColor: InkColors.blue),
       scaffoldBackgroundColor: InkColors.blue,
     ),
-    home: ArmorIssue(controller: controller),
+    home: JournalHome(armor: armor, log: log),
   );
 }

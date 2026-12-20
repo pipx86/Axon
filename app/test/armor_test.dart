@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:axon/app.dart';
 import 'package:axon/features/armor/armor.dart';
 import 'package:axon/features/armor/artwork.dart';
+import 'package:axon/features/armor/issue.dart';
 import 'package:axon/progress/progress_store.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -100,7 +100,12 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(AxonApp(controller: controller));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(visualDensity: VisualDensity.standard),
+        home: ArmorIssue(controller: controller),
+      ),
+    );
     await tester.pumpAndSettle();
   }
 
