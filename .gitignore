@@ -1,0 +1,21 @@
+# Local tooling and credentials
+.env
+.env.*
+*.pem
+*.p12
+*.mobileprovision
+*.jks
+*.keystore
+key.properties
+local.properties
+.idea/
+*.iml
+__pycache__/
+.DS_Store
+Thumbs.db
+
+# Flutter
+.dart_tool/
+.flutter-plugins-dependencies
+build/
+coverage/
