@@ -1,0 +1,36 @@
+{
+    "name": "Axon — Куда поставить броню?",
+    "short_name": "Axon",
+    "lang": "ru",
+    "start_url": ".",
+    "display": "standalone",
+    "background_color": "#193ED3",
+    "theme_color": "#193ED3",
+    "description": "Выпуск № 01. Изучи схему самолёта и проверь свою версию за две минуты.",
+    "orientation": "portrait-primary",
+    "prefer_related_applications": false,
+    "icons": [
+        {
+            "src": "icons/Icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png"
+        },
+        {
+            "src": "icons/Icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png"
+        },
+        {
+            "src": "icons/Icon-maskable-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "maskable"
+        },
+        {
+            "src": "icons/Icon-maskable-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        }
+    ]
+}

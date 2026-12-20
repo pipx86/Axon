@@ -1,0 +1,101 @@
+import 'package:flutter/foundation.dart';
+
+import '../../progress/progress_store.dart';
+
+enum Zone {
+  wings(
+    'А. Крылья',
+    'Ты выбрал крылья.',
+    'На крыльях много пробоин. Но с ними самолёты смогли вернуться. С пробитым мотором — гораздо реже. Поэтому защищаем моторы.',
+  ),
+  body(
+    'Б. Корпус',
+    'Ты выбрал корпус.',
+    'Мы видим пробоины в корпусе, потому что эти самолёты долетели до базы. С пробитым мотором возвращались реже. Защищаем моторы.',
+  ),
+  motors(
+    'В. Моторы',
+    'Верно! Защищаем моторы.',
+    'По моторам стреляли не реже, но на них почти нет пробоин. С таким повреждением самолёт редко долетал до базы. А на схеме только те, кто вернулся.',
+  );
+
+  const Zone(this.label, this.verdict, this.explanation);
+
+  final String label;
+  final String verdict;
+  final String explanation;
+}
+
+enum IssueStep { cover, choice, reveal }
+
+enum Progress { fresh, saving, completed, readFailed, writeFailed }
+
+@immutable
+class ArmorState {
+  const ArmorState(this.step, this.zone, this.progress);
+
+  final IssueStep step;
+  final Zone? zone;
+  final Progress progress;
+}
+
+class ArmorController extends ValueNotifier<ArmorState> {
+  ArmorController(this._store)
+    : super(const ArmorState(IssueStep.cover, null, Progress.fresh));
+
+  final ProgressStore _store;
+
+  Future<void> restore() async {
+    try {
+      if (await _store.hasCompleted()) _progress(Progress.completed);
+    } on Exception {
+      _progress(Progress.readFailed);
+    }
+  }
+
+  void _progress(Progress progress) {
+    value = ArmorState(value.step, value.zone, progress);
+  }
+
+  void start() {
+    value = ArmorState(IssueStep.choice, value.zone, value.progress);
+  }
+
+  void select(Zone zone) {
+    if (zone != value.zone) {
+      value = ArmorState(IssueStep.choice, zone, value.progress);
+    }
+  }
+
+  void check() {
+    if (value.step == IssueStep.choice && value.zone != null) {
+      value = ArmorState(IssueStep.reveal, value.zone, value.progress);
+    }
+  }
+
+  void back() {
+    if (value.step == IssueStep.cover) return;
+    final step = value.step == IssueStep.reveal
+        ? IssueStep.choice
+        : IssueStep.cover;
+    value = ArmorState(step, value.zone, value.progress);
+  }
+
+  Future<void> finish() async {
+    if (value.step != IssueStep.reveal) return;
+    final progress = value.progress;
+    final save = progress != Progress.completed && progress != Progress.saving;
+    value = ArmorState(
+      IssueStep.cover,
+      null,
+      save ? Progress.saving : progress,
+    );
+    if (!save) return;
+    try {
+      await _store.complete();
+      _progress(Progress.completed);
+    } on Exception {
+      _progress(Progress.writeFailed);
+    }
+  }
+}

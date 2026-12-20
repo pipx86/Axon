@@ -1,11 +1,17 @@
+import argparse
+import mimetypes
 import secrets
+import shutil
 import subprocess
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import unquote
 
 
-PAGE = Path(__file__).resolve().parents[1] / 'prototype' / 'index.html'
+ROOT = Path(__file__).resolve().parents[1]
+PAGE = ROOT / 'prototype' / 'index.html'
+WEB = ROOT / 'app' / 'build' / 'web'
 ROUTE = '/' + secrets.token_hex(4)
 
 
@@ -37,13 +43,77 @@ class Preview(BaseHTTPRequestHandler):
         self.wfile.write(content)
 
 
+class FlutterPreview(BaseHTTPRequestHandler):
+    # Windows registry MIME associations can differ from browser expectations.
+    types = {
+        '.js': 'text/javascript',
+        '.mjs': 'text/javascript',
+        '.wasm': 'application/wasm',
+        '.json': 'application/json',
+        '.ttf': 'font/ttf',
+        '.otf': 'font/otf',
+        '.woff2': 'font/woff2',
+    }
+
+    def end_headers(self):
+        self.send_header('Cache-Control', 'no-store')
+        super().end_headers()
+
+    def do_GET(self):
+        path = unquote(self.path.partition('?')[0])
+        if path == '/':
+            path = '/index.html'
+        parts = path[1:].split('/')
+        if (not path.startswith('/') or any(c in path for c in '\\:\0')
+                or any(not part or part.startswith('.') for part in parts)):
+            self.send_error(404)
+            return
+        try:
+            file = WEB.joinpath(*parts).resolve(strict=True)
+            if WEB not in file.parents or not file.is_file():
+                self.send_error(404)
+                return
+            size = file.stat().st_size
+            stream = file.open('rb')
+        except (OSError, RuntimeError):
+            self.send_error(404)
+            return
+
+        with stream:
+            mime = self.types.get(file.suffix.lower()) or mimetypes.guess_type(str(file))[0]
+            self.send_response(200)
+            self.send_header('Content-Type', mime or 'application/octet-stream')
+            self.send_header('Content-Length', str(size))
+            self.end_headers()
+            if self.command == 'GET':
+                shutil.copyfileobj(stream, self.wfile)
+
+    do_HEAD = do_GET
+
+
 if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--flutter', action='store_true', help='Показать готовую сборку app/build/web')
+    flutter = parser.parse_args().flutter
+    if flutter and not (WEB / 'index.html').is_file():
+        sys.exit('Нет сборки app/build/web. Запусти FlutterPreview.cmd.')
+
     address = private_address()
     if not address:
         sys.exit('Не найдена частная сеть. Подключи ПК к домашней сети и проверь профиль сети в Windows.')
-    with ThreadingHTTPServer((address, 0), Preview) as server:
+    port, handler, route = (8080, FlutterPreview, '/') if flutter else (0, Preview, ROUTE)
+    with ThreadingHTTPServer((address, port), handler, bind_and_activate=False) as server:
+        # Windows allows a second listener on an occupied port with SO_REUSEADDR.
+        server.allow_reuse_address = False
+        try:
+            server.server_bind()
+            server.server_activate()
+        except OSError as error:
+            if flutter:
+                sys.exit(f'Не удалось открыть порт {port}. Если Axon уже запущен, закрой предыдущее окно. {error}')
+            sys.exit(f'Не удалось запустить сервер: {error}')
         print('Подключи iPhone к той же сети и открой в Safari:')
-        print(f'http://{address}:{server.server_port}{ROUTE}', flush=True)
+        print(f'http://{address}:{server.server_port}{route}', flush=True)
         print('Для остановки нажми Ctrl+C или закрой это окно.', flush=True)
         try:
             server.serve_forever()
