@@ -71,6 +71,7 @@ class _JournalHomeState extends State<JournalHome> with WidgetsBindingObserver {
       final today = log.edition(day);
       final count = today.attempts.length;
       final streak = log.streak(day);
+      final firstCase = log.firstCase(day);
       final title = [
         'Смотри\nв оба',
         'Запомни\nдетали',
@@ -100,7 +101,7 @@ class _JournalHomeState extends State<JournalHome> with WidgetsBindingObserver {
             final width = bounds.maxWidth;
             final compact = bounds.maxHeight < 745;
             final inset = width * .054;
-            final heroHeight = (bounds.maxHeight - (compact ? 518 : 572)).clamp(
+            final heroHeight = (bounds.maxHeight - (compact ? 550 : 608)).clamp(
               width * .45,
               width * .76,
             );
@@ -187,9 +188,19 @@ class _JournalHomeState extends State<JournalHome> with WidgetsBindingObserver {
                     child: Lookout(progress: count),
                   ),
                   Padding(
+                    padding: EdgeInsets.symmetric(horizontal: inset),
+                    child: Text(switch (count) {
+                      0 => 'На листе подменили одну марку. Какую?',
+                      1 => 'Один взгляд на перрон. Что останется в памяти?',
+                      2 when firstCase => 'Пробоин много. А где нужна броня?',
+                      2 => 'Три версии. Какая выдержит проверку?',
+                      _ => 'Все три этапа позади. Что ты заметил?',
+                    }, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  ),
+                  Padding(
                     padding: EdgeInsets.fromLTRB(
                       inset,
-                      6,
+                      12,
                       inset,
                       compact ? 15 : 21,
                     ),
@@ -203,119 +214,109 @@ class _JournalHomeState extends State<JournalHome> with WidgetsBindingObserver {
                       light: true,
                     ),
                   ),
-                  ColoredBox(
+                  Material(
                     color: InkColors.cream,
-                    child: DefaultTextStyle.merge(
-                      style: const TextStyle(color: InkColors.ink),
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          minHeight: (bounds.maxHeight - heroHeight - 293)
-                              .clamp(0, double.infinity),
+                    textStyle: DefaultTextStyle.of(context).style
+                        .copyWith(color: InkColors.ink),
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: (bounds.maxHeight - heroHeight - 293).clamp(
+                          0,
+                          double.infinity,
                         ),
-                        child: Padding(
-                          padding: EdgeInsets.fromLTRB(inset, 18, inset, 20),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              if (log.readFailed || log.writeFailed)
-                                SaveNotice(
-                                  readError: log.readFailed,
-                                  onRetry: log.retry,
-                                ),
-                              Wrap(
-                                alignment: WrapAlignment.spaceBetween,
-                                spacing: 8,
-                                runSpacing: 4,
-                                children: [
-                                  const Caption('Выпуск дня'),
-                                  Caption(
-                                    '$count из 3  ·  ${today.complete ? clock(today.seconds) : '≈ 5 мин'}',
-                                  ),
-                                ],
+                      ),
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(inset, 18, inset, 20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (log.readFailed || log.writeFailed)
+                              SaveNotice(
+                                readError: log.readFailed,
+                                onRetry: log.retry,
                               ),
-                              const SizedBox(height: 10),
-                              Row(
-                                spacing: 4,
-                                children: [
-                                  for (final track in Track.values)
-                                    Expanded(
-                                      child: ColoredBox(
-                                        color: track.index < count
-                                            ? InkColors.blue
-                                            : track.index == count
-                                            ? InkColors.orange
-                                            : const Color(0xFFD8D1BD),
-                                        child: const SizedBox(height: 5),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                              const SizedBox(height: 3),
-                              for (final track in Track.values)
-                                TrackLine(
-                                  track: track,
-                                  done: track.index < count,
-                                  label:
-                                      track == Track.logic && log.firstCase(day)
-                                      ? 'Броня'
-                                      : track.title,
-                                  onTap: track.index == count
-                                      ? start
-                                      : () => _open(
-                                          PracticePage(
-                                            log: log,
-                                            day: day,
-                                            armor: widget.armor,
-                                            initial: track,
-                                          ),
-                                        ),
+                            Wrap(
+                              alignment: WrapAlignment.spaceBetween,
+                              spacing: 8,
+                              runSpacing: 4,
+                              children: [
+                                const Caption('Выпуск дня'),
+                                Caption(
+                                  '$count из 3  ·  ${today.complete ? clock(today.seconds) : '≈ 5 мин'}',
                                 ),
-                              Row(
-                                children: [
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            Row(
+                              spacing: 4,
+                              children: [
+                                for (final track in Track.values)
                                   Expanded(
-                                    child: TextButton.icon(
-                                      onPressed: () => _open(
-                                        PracticePage(
-                                          log: log,
-                                          day: day,
-                                          armor: widget.armor,
-                                          initial: Track.focus,
-                                        ),
-                                      ),
-                                      style: TextButton.styleFrom(
-                                        foregroundColor: InkColors.blue,
-                                        alignment: Alignment.centerLeft,
-                                        padding: EdgeInsets.zero,
-                                      ),
-                                      icon: const Icon(
-                                        Icons.auto_stories_outlined,
-                                        size: 19,
-                                      ),
-                                      label: const Text(
-                                        'Свободный режим',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
+                                    child: ColoredBox(
+                                      color: track.index < count
+                                          ? InkColors.blue
+                                          : track.index == count
+                                          ? InkColors.orange
+                                          : const Color(0xFFD8D1BD),
+                                      child: const SizedBox(height: 5),
                                     ),
                                   ),
-                                  TextButton(
-                                    onPressed: stats,
+                              ],
+                            ),
+                            const SizedBox(height: 3),
+                            for (final track in Track.values)
+                              TrackLine(
+                                track: track,
+                                done: track.index < count,
+                                label: track == Track.logic && firstCase
+                                    ? 'Броня'
+                                    : track.title,
+                                onTap: track.index == count ? start : null,
+                              ),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: TextButton.icon(
+                                    onPressed: () => _open(
+                                      PracticePage(
+                                        log: log,
+                                        day: day,
+                                        armor: widget.armor,
+                                      ),
+                                    ),
                                     style: TextButton.styleFrom(
                                       foregroundColor: InkColors.blue,
+                                      alignment: Alignment.centerLeft,
                                       padding: EdgeInsets.zero,
                                     ),
-                                    child: const Text(
-                                      'Прогресс',
+                                    icon: const Icon(
+                                      Icons.auto_stories_outlined,
+                                      size: 19,
+                                    ),
+                                    label: const Text(
+                                      'Свободный режим',
                                       style: TextStyle(
                                         fontWeight: FontWeight.w700,
                                       ),
                                     ),
                                   ),
-                                ],
-                              ),
-                            ],
-                          ),
+                                ),
+                                TextButton(
+                                  onPressed: stats,
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: InkColors.blue,
+                                    padding: EdgeInsets.zero,
+                                  ),
+                                  child: const Text(
+                                    'Прогресс',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
                         ),
                       ),
                     ),

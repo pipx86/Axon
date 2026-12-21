@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:axon/features/logic/logic.dart';
 import 'package:axon/training/exercise.dart';
 import 'package:axon/training/journal_log.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -103,6 +104,32 @@ void main() {
     log.record(8, Track.logic, _result(1, 4));
     expect(log.levelFor(Track.focus, 9), 2);
     expect(log.levelFor(Track.memory, 9), 2);
+  });
+
+  test('Eight daily investigations are distinct across all binary answer paths, even with gaps', () async {
+    for (var mask = 0; mask < 256; mask++) {
+      final disk = _Disk();
+      final log = JournalLog(disk);
+      final seen = <String>{};
+      for (var i = 0; i < 8; i++) {
+        final day = 20000 + i * 4;
+        final level = log.levelFor(Track.logic, day);
+        final seed = log.investigationSeed(day, level);
+        expect(seed == null, i == 0);
+        if (seed != null) {
+          expect(
+            seen.add(investigationTitle(level, seed)),
+            isTrue,
+            reason: 'answers=$mask, issue=$i, level=$level',
+          );
+        }
+        log.record(day, Track.focus, _result(1, 0));
+        log.record(day, Track.memory, _result(1, 0));
+        expect(log.investigationSeed(day, level), seed);
+        log.record(day, Track.logic, _result(level, (mask >> i) & 1, total: 1));
+      }
+      await log.saved;
+    }
   });
 
   test(

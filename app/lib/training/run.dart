@@ -66,13 +66,17 @@ class _TrainingRunState extends State<TrainingRun> with WidgetsBindingObserver {
     final day = widget.day;
     final track =
         practice?.track ?? Track.values[log!.edition(day!).attempts.length];
-    _plane = day != null && track == Track.logic && log!.firstCase(day);
+    final level = practice?.level ?? log!.levelFor(track, day!);
+    final seed =
+        practice?.seed ??
+        (track == Track.logic ? log!.investigationSeed(day!, level) : day);
+    _plane = seed == null;
     if (_plane) widget.armor!.openCover();
     late final ExerciseSession next;
     next = ExerciseSession(
       track: track,
-      seed: practice?.seed ?? day!,
-      level: practice?.level ?? log!.levelFor(track, day!),
+      seed: seed ?? day!,
+      level: level,
       daily: practice == null,
       onExit: () => Navigator.pop(context),
       onComplete: (score) {

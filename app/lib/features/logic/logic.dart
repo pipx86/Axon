@@ -13,7 +13,14 @@ import '../../training/exercise.dart';
 part 'cases.dart';
 part 'illustrations.dart';
 
-const int casesPerLevel = 4;
+int casesPerLevel(int level) => _levels[level - 1].length;
+
+_Investigation _caseFor(int level, int seed) =>
+    _levels[level - 1][seed % casesPerLevel(level)];
+
+String investigationTitle(int level, int seed) =>
+    _caseFor(level, seed).question;
+
 const _letters = ['А', 'Б', 'В'];
 
 class LogicExercise extends StatefulWidget {
@@ -32,7 +39,7 @@ class _LogicExerciseState extends State<LogicExercise> {
 
   _Investigation get _story {
     final session = widget.session;
-    return _levels[session.level - 1][session.seed % casesPerLevel];
+    return _caseFor(session.level, session.seed);
   }
 
   void _select(int index) {

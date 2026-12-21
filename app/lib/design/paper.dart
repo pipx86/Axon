@@ -30,37 +30,39 @@ class Paper extends StatelessWidget {
                 width: width,
                 height: bounds.maxHeight,
                 decoration: BoxDecoration(
-                  color: background,
                   boxShadow: wide
                       ? const [
                           BoxShadow(color: Color(0x2917170F), blurRadius: 60),
                         ]
                       : null,
                 ),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    SafeArea(
-                      child: DefaultTextStyle(
-                        style: TextStyle(
-                          fontFamily: 'Onest',
-                          color: dark ? InkColors.cream : InkColors.ink,
-                          fontSize: (width * .0415).clamp(15.0, 18.0),
-                          height: 1.33,
-                        ),
-                        child: child,
-                      ),
-                    ),
-                    const IgnorePointer(
-                      child: ExcludeSemantics(
-                        child: Image(
-                          image: AssetImage('assets/grain.png'),
-                          repeat: ImageRepeat.repeat,
-                          fit: BoxFit.none,
+                child: Material(
+                  color: background,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      SafeArea(
+                        child: DefaultTextStyle(
+                          style: TextStyle(
+                            fontFamily: 'Onest',
+                            color: dark ? InkColors.cream : InkColors.ink,
+                            fontSize: (width * .0415).clamp(15.0, 18.0),
+                            height: 1.33,
+                          ),
+                          child: child,
                         ),
                       ),
-                    ),
-                  ],
+                      const IgnorePointer(
+                        child: ExcludeSemantics(
+                          child: Image(
+                            image: AssetImage('assets/grain.png'),
+                            repeat: ImageRepeat.repeat,
+                            fit: BoxFit.none,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             );

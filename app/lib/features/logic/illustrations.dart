@@ -27,6 +27,12 @@ class _Plate extends CustomPainter {
         pen.three(pen.post);
       case _Scene.garden:
         pen.garden();
+      case _Scene.tide:
+        pen.three(pen.tide);
+      case _Scene.news:
+        pen.news();
+      case _Scene.routes:
+        pen.three(pen.tram);
       case _Scene.tins:
         pen.three(pen.tin);
       case _Scene.clocks:
@@ -310,6 +316,110 @@ class _Press {
     cut('M-22 10H22L17 43H-17Z', _paper, shadow: true);
     cut('M-25 6H25V15H-25Z', _paper);
     if (fed) cut('M-8 29H8M0 21V37', null, stroke: 4, outline: _blue);
+  }
+
+  void tide(int i) {
+    final steps = const [2, 1, 4][i];
+    double rung(int index) => -18.0 + 11 * index;
+    final water = rung(steps - 1) + 5.5;
+    if (!reveal) canvas.rotate((i - 1) * .075);
+    cut('M-42-49H42V48H-42Z', _paper, shadow: true);
+    cut('M-36-43H36V36H-36Z', _paper, dots: true, stroke: 1);
+    disc(20, -29, 9, _orange);
+    cut('M-36-28H4V-20H-36Z', _black);
+    cut('M-26-20H-17V34H-26Z', _paper);
+    cut(
+      'M-6 34V-31Q-6-40 1-40T8-31V-20M15 34V-31Q15-40 22-40T29-31V-20',
+      null,
+      stroke: 3,
+    );
+    for (var step = 0; step < steps; step++) {
+      final y = rung(step);
+      line(-6, y, 15, y, 4);
+      if (reveal) disc(25, y, 3.2, _orange, 1);
+    }
+    canvas.drawRect(Rect.fromLTRB(-36, water, 36, 36), _ink..color = _blue);
+    line(-36, water, 36, water);
+    line(-29, water + 4, -12, water + 4, 1.5, _paper);
+    line(6, water + 3, 24, water + 3, 1.5, _paper);
+  }
+
+  void news() {
+    three((i) {
+      switch (i) {
+        case 0:
+          line(-30, -16, 25, -51, 3);
+          disc(25, -51, 3, _orange);
+          cut('M-39-21H38V31H-39Z', _paper, shadow: true);
+          cut('M-32-14H31V-4H-32Z', _blue);
+          line(6, -13, 6, -5, 3, _paper);
+          disc(19, 13, 10, _orange);
+          for (var y = 4.0; y < 24; y += 6) {
+            line(-30, y, 1, y, 3);
+          }
+        case 1:
+          canvas.rotate(.1);
+          cut('M-33-39H33V39H-33Z', _paper, shadow: true);
+          cut('M-26-31H26V-20H-26Z', _black);
+          cut('M-26-12H-2V11H-26Z', _blue, dots: true);
+          cut('M-17-10L-23 1H-15L-19 9L-6-3H-14L-9-10Z', _paper, stroke: 0);
+          for (var y = -11.0; y < 33; y += 7) {
+            line(y < 13 ? 5 : -26, y, 26, y, 2.5);
+          }
+        case 2:
+          cut('M-12 21H12L18 35H-18Z', _paper);
+          cut('M-39-32H39V23H-39Z', _paper, shadow: true);
+          cut('M-32-25H32V14H-32Z', _blue);
+          cut('M-27-19H-6V9H-27Z', _paper, dots: true);
+          cut('M0-17H25M0-8H25M0 1H17', null, outline: _paper, stroke: 3);
+          line(-24, 36, 24, 36, 4);
+      }
+    });
+    if (reveal) {
+      for (final x in [108.0, 216.0]) {
+        disc(x, 66, 14, _blue);
+        line(x - 9, 66, x + 7, 66, 2.5, _paper);
+        line(x, 59, x + 7, 66, 2.5, _paper);
+        line(x, 73, x + 7, 66, 2.5, _paper);
+      }
+    }
+  }
+
+  void tram(int i) {
+    if (reveal) {
+      final wait = const [4, 9, 1][i];
+      final total = const [16, 14, 17][i];
+      final top = 43.0 - total * 5;
+      final split = 43.0 - wait * 5;
+      canvas.drawRect(Rect.fromLTRB(-16, top, 16, split), _ink..color = _paper);
+      canvas.drawRect(Rect.fromLTRB(-16, split, 16, 43), _ink..color = _black);
+      canvas.drawRect(Rect.fromLTRB(-16, top, 16, 43), edge(2));
+      for (var y = 38.0; y > top; y -= 5) {
+        line(-16, y, 16, y, 1);
+      }
+      for (var x = -46.0; x <= 38; x += 12) {
+        line(x, -32, x + 8, -32, 3);
+      }
+      return;
+    }
+    cut(
+      'M-34-51H34M0-27L-16-40L0-51L16-40L0-27M-17 31L-34 51M17 31L34 51',
+      null,
+      stroke: 2.5,
+    );
+    cut('M-31-16Q-31-28 0-28T31-16V34H-31Z', _paper, shadow: true);
+    cut('M-26-11H26V10H-26Z', _blue);
+    cut('M-19 4L-9-6M11 4L21-6', null, outline: _paper);
+    line(0, -11, 0, 10, 3);
+    line(-12, -18, 12, -18, 4);
+    cut('M-31 16H31V31H-31Z', _orange);
+    for (final x in [-20.0, 20.0]) {
+      disc(x, 23, 4.5, _paper);
+    }
+    for (var j = 0; j <= i; j++) {
+      disc((j * 2 - i) * 5.0, 23, 2.5, _black, 0);
+    }
+    line(-26, 43, 26, 43, 3);
   }
 
   void tin(int i) {

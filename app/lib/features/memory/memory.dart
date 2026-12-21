@@ -197,6 +197,7 @@ class _Option extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     selected: selected,
+    inMutuallyExclusiveGroup: true,
     child: OutlinedButton(
       onPressed: onSelect,
       style: OutlinedButton.styleFrom(

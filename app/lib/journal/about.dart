@@ -7,8 +7,9 @@ import '../design/paper.dart';
 import '../features/armor/armor.dart';
 import '../training/journal_log.dart';
 import 'components.dart';
+import 'format.dart';
 
-const _version = '1.0.0-rc.1 (2)';
+const _version = '1.1.0 (3)';
 
 class AboutAxon extends StatelessWidget {
   const AboutAxon({super.key, required this.log, required this.armor});
@@ -90,7 +91,7 @@ class AboutAxon extends StatelessWidget {
           'Подготовить отзыв',
           () => Navigator.push(
             context,
-            MaterialPageRoute<void>(builder: (_) => const _FeedbackPage()),
+            MaterialPageRoute<void>(builder: (_) => _FeedbackPage(log: log)),
           ),
         ),
         const SizedBox(height: 10),
@@ -115,15 +116,39 @@ class AboutAxon extends StatelessWidget {
 }
 
 class _FeedbackPage extends StatefulWidget {
-  const _FeedbackPage();
+  const _FeedbackPage({required this.log});
+  final JournalLog log;
   @override
   State<_FeedbackPage> createState() => _FeedbackState();
 }
 
 class _FeedbackState extends State<_FeedbackPage> {
   final _text = TextEditingController();
-  String? _report;
-  bool _copied = false;
+  bool _includeDays = false;
+  late final _today = dayOf(DateTime.now());
+  late int _start = (widget.log.firstRecordedDay ?? _today).clamp(
+    _today - 8,
+    _today,
+  );
+  bool _confirmed = false;
+  String? _copied;
+
+  String _summary() {
+    final result = StringBuffer('Завершено этапов из 3');
+    for (var i = 0; i < 8; i++) {
+      final day = _start + i;
+      result.write(i % 4 == 0 ? '\n' : '  ');
+      result.write('D$i:');
+      if (day > _today) {
+        result.write('—');
+      } else {
+        final count = widget.log.edition(day).attempts.length;
+        result.write(count == 0 ? '?' : count);
+      }
+    }
+    result.write('\n? нет записи · — день ещё не наступил');
+    return result.toString();
+  }
 
   @override
   void dispose() {
@@ -131,64 +156,148 @@ class _FeedbackState extends State<_FeedbackPage> {
     super.dispose();
   }
 
-  Future<void> _copy() async {
-    final report = 'Axon $_version\n${_text.text.trim()}';
-    setState(() {
-      _report = report;
-      _copied = false;
-    });
+  Future<void> _copy(String report) async {
     try {
       await Clipboard.setData(ClipboardData(text: report));
-      if (mounted) setState(() => _copied = true);
+      if (mounted) setState(() => _copied = report);
     } on PlatformException {
-      // Local HTTP can deny clipboard access. The selectable report stays visible.
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Не удалось скопировать. Выдели текст отзыва вручную.',
+            ),
+          ),
+        );
+      }
     }
   }
 
+  void _moveStart(int delta) => setState(() {
+    _start += delta;
+    _confirmed = false;
+    _copied = null;
+  });
+
   @override
-  Widget build(BuildContext context) => Paper(
-    background: InkColors.cream,
-    child: ListView(
-      padding: const EdgeInsets.fromLTRB(21, 8, 21, 24),
-      children: [
-        const PageLine('Закрытый тест'),
-        const SizedBox(height: 20),
-        const Headline('Твой отзыв', 40),
-        const SizedBox(height: 16),
-        const Text(
-          'На каком шаге ты остановился? Что ожидал и что увидел? За каким заданием захотелось бы вернуться?',
-        ),
-        const SizedBox(height: 16),
-        TextField(
-          controller: _text,
-          minLines: 4,
-          maxLines: 8,
-          maxLength: 900,
-          onChanged: (_) => setState(() {
-            _report = null;
-            _copied = false;
-          }),
-          decoration: const InputDecoration(
-            labelText: 'Наблюдения без личных данных',
-            alignLabelWithHint: true,
-            border: OutlineInputBorder(),
-          ),
-        ),
-        const Text(
-          'Ничего не отправляется автоматически. Передай текст тому, кто пригласил тебя. При выходе черновик исчезнет.',
-        ),
-        const SizedBox(height: 16),
-        IssueAction(
-          _copied ? 'Скопировано' : 'Скопировать отзыв',
-          _text.text.trim().isEmpty ? null : _copy,
-        ),
-        if (_report != null) ...[
-          const SizedBox(height: 16),
-          const Caption('Можно выделить вручную'),
-          const SizedBox(height: 8),
-          SelectableText(_report!),
-        ],
-      ],
-    ),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: widget.log,
+    builder: (context, _) => _form(),
   );
+
+  Widget _form() {
+    final note = _text.text.trim();
+    final canShare = !widget.log.readFailed;
+    final choosing = canShare && _includeDays;
+    final share = choosing && _confirmed;
+    final start = dateOf(_start);
+    final report = [
+      'Axon $_version',
+      if (note.isNotEmpty) note,
+      if (share && widget.log.writeFailed)
+        'Не все результаты сохранены на устройстве.',
+      if (share) _summary(),
+    ].join('\n');
+    return Paper(
+      background: InkColors.cream,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(21, 8, 21, 24),
+        children: [
+          const PageLine('Закрытый тест'),
+          const SizedBox(height: 20),
+          const Headline('Твой отзыв', 40),
+          const SizedBox(height: 16),
+          const Text(
+            'Где было непонятно? Если возвращался, что открыл и почему? Если нет, что делал вместо этого?',
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _text,
+            minLines: 4,
+            maxLines: 8,
+            maxLength: 900,
+            onChanged: (_) => setState(() => _copied = null),
+            decoration: const InputDecoration(
+              labelText: 'Наблюдения без личных данных',
+              alignLabelWithHint: true,
+              border: OutlineInputBorder(),
+            ),
+          ),
+          if (canShare)
+            CheckboxListTile(
+              activeColor: InkColors.blue,
+              checkColor: InkColors.cream,
+              contentPadding: EdgeInsets.zero,
+              value: _includeDays,
+              onChanged: (value) => setState(() {
+                _includeDays = value!;
+                _confirmed = false;
+                _copied = null;
+              }),
+              title: const Text('Добавить сводку за 8 дней'),
+            )
+          else
+            const Text('Сводка недоступна: есть ошибка хранения истории.'),
+          if (choosing) ...[
+            if (widget.log.writeFailed)
+              SaveNotice(readError: false, onRetry: widget.log.retry),
+            const Text(
+              'Сверь первый день теста (D0) с ведущим. В сводке — только число завершённых этапов по дням, без дат и ответов.',
+            ),
+            Row(
+              children: [
+                IconButton(
+                  tooltip: 'Днём раньше',
+                  onPressed: () => _moveStart(-1),
+                  icon: const Icon(Icons.arrow_back),
+                ),
+                Expanded(
+                  child: Text(
+                    '${calendarDate(start)} ${start.year}',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Днём позже',
+                  onPressed: _start >= _today ? null : () => _moveStart(1),
+                  icon: const Icon(Icons.arrow_forward),
+                ),
+              ],
+            ),
+            if (!_confirmed)
+              OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  side: const BorderSide(color: InkColors.blue),
+                  foregroundColor: InkColors.blue,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  minimumSize: const Size.fromHeight(48),
+                ),
+                onPressed: () => setState(() => _confirmed = true),
+                child: const Text('Подтвердить дату начала'),
+              ),
+          ],
+          const Divider(color: InkColors.ink, height: 28),
+          const Text(
+            'Ничего не отправляется автоматически. Ты сам решаешь, кому передать текст. При выходе черновик исчезнет.',
+          ),
+          if (share || note.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            const Caption('Можно выделить вручную'),
+            const SizedBox(height: 8),
+            SelectableText(report),
+          ],
+          const SizedBox(height: 16),
+          IssueAction(
+            _copied == report ? 'Скопировано' : 'Скопировать отзыв',
+            share || (!choosing && note.isNotEmpty)
+                ? () => _copy(report)
+                : null,
+          ),
+        ],
+      ),
+    );
+  }
 }

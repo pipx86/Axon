@@ -1,5 +1,6 @@
-"""Package the built Flutter release for a private Windows LAN test."""
+"""Package the built Flutter release for LAN or the password-protected pilot."""
 
+import argparse
 import json
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
@@ -15,6 +16,9 @@ if errorlevel 1 pause
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--pilot', action='store_true', help='Собрать пакет для закрытого HTTPS-теста')
+    pilot = parser.parse_args().pilot
     version = json.loads((WEB / 'version.json').read_text(encoding='utf-8'))
     build = f'{version["version"]}+{version["build_number"]}'
     manifest = (ROOT / 'app' / 'pubspec.yaml').read_text(encoding='utf-8').splitlines()
@@ -26,17 +30,24 @@ def main():
     for name in files + required:
         if not (WEB / name).is_file():
             raise SystemExit(f'Нет {name}. Собери Flutter Web с --no-web-resources-cdn.')
-    target = ROOT / 'build' / f'Axon-{build}-Web.zip'
+    kind = 'Pilot' if pilot else 'Web'
+    target = ROOT / 'build' / f'Axon-{build}-{kind}.zip'
     target.parent.mkdir(exist_ok=True)
     with ZipFile(target, 'w', compression=ZIP_DEFLATED) as bundle:
-        bundle.writestr('Axon.cmd', LAUNCH.replace('\n', '\r\n'))
-        bundle.write(ROOT / 'tools' / 'preview.py', 'tools/preview.py')
+        if pilot:
+            folder_name = 'web'
+            for name in ('access.mjs', 'wrangler.jsonc'):
+                bundle.write(ROOT / 'tools' / 'pilot' / name, name)
+        else:
+            folder_name = 'app/build/web'
+            bundle.writestr('Axon.cmd', LAUNCH.replace('\n', '\r\n'))
+            bundle.write(ROOT / 'tools' / 'preview.py', 'tools/preview.py')
         for folder in ['assets', 'icons', 'canvaskit']:
             for path in sorted((WEB / folder).rglob('*')):
                 if path.is_file() and not path.is_symlink() and path.suffix not in {'.symbols', '.map'}:
                     files.append(path.relative_to(WEB).as_posix())
         for name in files:
-            bundle.write(WEB / name, f'app/build/web/{name}')
+            bundle.write(WEB / name, f'{folder_name}/{name}')
     print(target)
 
 

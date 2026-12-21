@@ -1,6 +1,8 @@
+import 'package:axon/app.dart';
 import 'package:axon/features/armor/armor.dart';
 import 'package:axon/features/focus/album.dart';
 import 'package:axon/features/memory/scene.dart';
+import 'package:axon/journal/about.dart';
 import 'package:axon/journal/practice.dart';
 import 'package:axon/progress/progress_store.dart';
 import 'package:axon/training/exercise.dart';
@@ -12,6 +14,7 @@ import 'package:material_ui/material_ui.dart';
 
 class _Local implements JournalStore, ProgressStore {
   String? saved;
+  bool offline = false;
   bool completed = false;
 
   @override
@@ -24,6 +27,7 @@ class _Local implements JournalStore, ProgressStore {
   Future<String?> readLog() async => saved;
   @override
   Future<void> writeLog(String data) async {
+    if (offline) throw Exception('Storage offline');
     saved = data;
   }
 
@@ -133,6 +137,211 @@ void main() {
     },
   );
 
+  Future<void> openFeedback(WidgetTester tester) async {
+    final button = find.text('Подготовить отзыв');
+    await tester.scrollUntilVisible(button, 300);
+    await press(tester, button);
+  }
+
+  const attempt = Attempt(
+    1,
+    ExerciseScore(correct: 0, total: 1, insight: 'Личная заметка'),
+    45,
+  );
+
+  testWidgets(
+    'Cover: only the current stage starts; finished days open results, not practice',
+    (tester) async {
+      phone(tester);
+      final disk = _Local();
+      final log = JournalLog(disk);
+      final day = dayOf(DateTime.now());
+      await tester.pumpWidget(AxonApp(log: log, armor: ArmorController(disk)));
+      await tester.pumpAndSettle();
+      for (var completed = 0; completed <= 3; completed++) {
+        for (final track in Track.values) {
+          await press(tester, find.text(track.label));
+          if (track.index == completed) {
+            expect(find.byType(TrainingRun), findsOneWidget);
+            await press(
+              tester,
+              find.byTooltip(completed == 2 ? 'В журнал' : 'Выйти из задания'),
+            );
+          }
+          expect(find.text('Свободный режим'), findsOneWidget);
+          expect(find.byType(PracticePage), findsNothing);
+          expect(log.edition(day).attempts.length, completed);
+        }
+        if (completed < 3) {
+          log.record(day, Track.values[completed], attempt);
+          await tester.pumpAndSettle();
+        }
+      }
+      await press(tester, find.text('Посмотреть итоги'));
+      expect(find.text('Личная заметка'), findsOneWidget);
+      await press(tester, find.text('В журнал'));
+      await press(tester, find.text('Прогресс'));
+      expect(find.text('ПОСЛЕДНИЕ 7 ДНЕЙ'), findsOneWidget);
+      await press(tester, find.byTooltip('Назад'));
+      await press(tester, find.bySemanticsLabel(RegExp('Мой прогресс')));
+      await press(tester, find.byTooltip('Об Axon и данных'));
+      expect(find.byType(AboutAxon), findsOneWidget);
+      await press(tester, find.byTooltip('Назад'));
+      await press(tester, find.byTooltip('Назад'));
+      await press(tester, find.text('Свободный режим'));
+      expect(find.byType(PracticePage), findsOneWidget);
+      expect(log.streak(day), 1);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'Practice guards the archive and the same case as the daily run, even after changing level',
+    (tester) async {
+      phone(tester);
+      final disk = _Local();
+      final log = JournalLog(disk);
+      const day = 21000;
+      Future<void> practice() async {
+        await tester.pumpWidget(
+          MaterialApp(
+            key: UniqueKey(),
+            home: PracticePage(
+              armor: ArmorController(disk),
+              log: log,
+              day: day,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await practice();
+      await press(tester, find.text('Куда поставить броню?'));
+      expect(find.text('ЭТО ДЕЛО ДНЯ'), findsOneWidget);
+      await press(tester, find.text('Не раскрывать'));
+      expect(disk.completed, isFalse);
+      for (final track in Track.values) {
+        log.record(day - 1, track, attempt);
+      }
+      await practice();
+      await press(tester, find.text('Логика'));
+      expect(find.text('ДЕЛО ДНЯ СКРЫТО'), findsOneWidget);
+      expect(find.text('КОМУ НУЖЕН РАННИЙ КОФЕ?'), findsNothing);
+      await press(tester, find.byTooltip('Предыдущее дело'));
+      expect(find.text('НА ЧЁМ УСПЕЕШЬ?'), findsOneWidget);
+      await press(tester, find.text('Начать: логика'));
+      expect(find.text('ЗАГЛЯНУТЬ ВПЕРЁД?'), findsOneWidget);
+      await press(tester, find.text('Не раскрывать'));
+      expect(find.byType(TrainingRun), findsNothing);
+      await press(tester, find.text('Средне'));
+      expect(find.text('ГДЕ ЧАЩЕ БРАК?'), findsOneWidget);
+      await press(tester, find.text('Легко'));
+      await press(tester, find.text('Начать: логика'));
+      expect(find.text('ЭТО ДЕЛО ДНЯ'), findsOneWidget);
+      await press(tester, find.text('Не раскрывать'));
+      expect(find.byType(TrainingRun), findsNothing);
+      await press(tester, find.text('Начать: логика'));
+      await press(tester, find.text('Всё равно открыть'));
+      expect(find.text('КОМУ НУЖЕН РАННИЙ КОФЕ?'), findsOneWidget);
+      expect(log.edition(day).attempts, isEmpty);
+      log.record(day, Track.focus, attempt);
+      log.record(day, Track.memory, attempt);
+      await tester.pumpWidget(
+        MaterialApp(
+          key: UniqueKey(),
+          home: TrainingRun.daily(
+            log: log,
+            armor: ArmorController(disk),
+            day: day,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('КОМУ НУЖЕН РАННИЙ КОФЕ?'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Feedback is opt-in: eight calendar days, no answers or dates, removable before sharing',
+    (tester) async {
+      phone(tester);
+      final disk = _Local();
+      final log = JournalLog(disk);
+      final today = dayOf(DateTime.now());
+      for (final track in Track.values) {
+        log.record(today - 8, track, attempt);
+      }
+      log.record(today - 7, Track.focus, attempt);
+      log.record(today - 1, Track.focus, attempt);
+      log.record(today - 1, Track.memory, attempt);
+      log.record(today, Track.focus, attempt);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AboutAxon(log: log, armor: ArmorController(disk)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await openFeedback(tester);
+      const toggle = 'Добавить сводку за 8 дней';
+      expect(find.byType(SelectableText), findsNothing);
+      await press(tester, find.text(toggle));
+      expect(find.byType(SelectableText), findsNothing);
+      Future<void> confirm() =>
+          press(tester, find.text('Подтвердить дату начала'));
+      await confirm();
+      String preview() =>
+          tester.widget<SelectableText>(find.byType(SelectableText)).data!;
+      expect(preview().split('\n').skip(1), [
+        'Завершено этапов из 3',
+        'D0:3  D1:1  D2:?  D3:?',
+        'D4:?  D5:?  D6:?  D7:2',
+        '? нет записи · — день ещё не наступил',
+      ]);
+      await press(tester, find.byTooltip('Днём позже'));
+      expect(find.byType(SelectableText), findsNothing);
+      await confirm();
+      expect(preview(), contains('D6:2  D7:1'));
+      await press(tester, find.byTooltip('Днём позже'));
+      await confirm();
+      expect(preview(), contains('D7:—'));
+      await press(tester, find.text(toggle));
+      expect(find.byType(SelectableText), findsNothing);
+      await tester.enterText(find.byType(TextField), 'Понятно');
+      await tester.pumpAndSettle();
+      expect(preview().split('\n').last, 'Понятно');
+      expect(preview(), isNot(contains('D0')));
+    },
+  );
+
+  testWidgets('Unwritten stages are labelled until a successful retry', (
+    tester,
+  ) async {
+    phone(tester);
+    final disk = _Local()..offline = true;
+    final log = JournalLog(disk);
+    log.record(dayOf(DateTime.now()), Track.focus, attempt);
+    await log.saved;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AboutAxon(log: log, armor: ArmorController(disk)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await openFeedback(tester);
+    await press(tester, find.text('Добавить сводку за 8 дней'));
+    await press(tester, find.text('Подтвердить дату начала'));
+    String report() =>
+        tester.widget<SelectableText>(find.byType(SelectableText)).data!;
+    expect(report(), contains('Не все результаты сохранены'));
+    expect(report(), contains('D0:1  D1:—'));
+    disk.offline = false;
+    await press(tester, find.text('Сохранить снова'));
+    await log.saved;
+    expect(report(), isNot(contains('Не все результаты сохранены')));
+    expect(disk.saved, isNotNull);
+  });
+
   testWidgets(
     'Practice opens another case and never advances the daily programme',
     (tester) async {
@@ -142,7 +351,6 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: PracticePage(
-            initial: Track.logic,
             armor: ArmorController(disk),
             log: log,
             day: 20001,
@@ -150,9 +358,11 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      await press(tester, find.text('Логика'));
       await press(tester, find.text('Средне'));
       await press(tester, find.byTooltip('Следующее дело'));
       await press(tester, find.text('Начать: логика'));
+      await press(tester, find.text('Всё равно открыть'));
       await press(tester, find.text('На втором посту'));
       await press(tester, find.text('Проверить версию'));
       await press(tester, find.text('Завершить тренировку'));

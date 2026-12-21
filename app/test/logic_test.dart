@@ -66,6 +66,9 @@ void main() {
       'По свету не определить',
       'Срочное с квадратом',
       'Солнце, с удобрением',
+      'Снимок В',
+      'Один',
+      'Трамвай Б',
     ],
     ['На линии В', 'На втором посту', 'Один из двух', '«Оса»'],
     ['40 %', 'В третьей коробке', 'У Марка', 'На востоке'],
@@ -76,7 +79,8 @@ void main() {
       (tester) async {
         phone(tester, const Size(390, 844));
         final insights = <String>{};
-        for (var seed = 0; seed < casesPerLevel; seed++) {
+        expect(casesPerLevel(level), answers[level - 1].length);
+        for (var seed = 0; seed < casesPerLevel(level); seed++) {
           final results = <ExerciseScore>[];
           final session = await open(tester, results, level: level, seed: seed);
           final answer = answers[level - 1][seed];
@@ -109,7 +113,7 @@ void main() {
         tester,
         results,
         level: 2,
-        seed: casesPerLevel + 1,
+        seed: casesPerLevel(2) + 1,
         daily: true,
       );
       await tap(tester, 'На втором посту');
@@ -143,6 +147,28 @@ void main() {
       await tester.pumpAndSettle();
       expect(exits, 1);
       expect(results, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'New cases: a wrong choice gets specific evidence on a short screen',
+    (tester) async {
+      phone(tester, const Size(320, 568));
+      for (final (seed, choice, evidence) in [
+        (4, 'Снимок Б', 'при самой высокой воде'),
+        (5, 'Три', 'Перепечатка не добавляет'),
+        (6, 'Трамвай В', 'даже без ожидания'),
+      ]) {
+        final results = <ExerciseScore>[];
+        final session = await open(tester, results, level: 1, seed: seed);
+        await tap(tester, choice);
+        await tap(tester, 'Проверить версию');
+        expect(find.textContaining(evidence), findsOneWidget);
+        await tester.drag(find.byType(CustomScrollView), const Offset(0, -600));
+        await tester.pumpAndSettle();
+        await tap(tester, session.finishLabel);
+        expect(results.single.correct, 0);
+      }
     },
   );
 

@@ -48,14 +48,15 @@ class TrackLine extends StatelessWidget {
   final String label;
   final bool done;
   final bool? selected;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => Semantics(
-    button: true,
+    button: onTap != null,
     selected: selected,
     child: InkWell(
       onTap: onTap,
+      excludeFromSemantics: onTap == null,
       child: DecoratedBox(
         decoration: const BoxDecoration(
           border: Border(bottom: BorderSide(color: InkColors.ink)),
@@ -87,7 +88,10 @@ class TrackLine extends StatelessWidget {
               Expanded(
                 child: Text(
                   track.label,
-                  style: const TextStyle(
+                  style: TextStyle(
+                    color: selected == null && onTap != null
+                        ? InkColors.blue
+                        : InkColors.ink,
                     fontWeight: FontWeight.w700,
                     letterSpacing: -.6,
                     fontSize: 19,
@@ -102,9 +106,25 @@ class TrackLine extends StatelessWidget {
                   style: const TextStyle(fontSize: 13, height: 1.1),
                 ),
               ),
-              const SizedBox(width: 8),
-              if (selected == null)
-                const Icon(Icons.arrow_outward, color: InkColors.ink, size: 18),
+              if (selected == null) ...[
+                const SizedBox(width: 8),
+                if (done)
+                  const SizedBox(width: 20)
+                else if (onTap == null)
+                  const Icon(
+                    Icons.lock_outline,
+                    color: InkColors.ink,
+                    size: 18,
+                    semanticLabel: 'После предыдущего этапа',
+                  )
+                else
+                  const Icon(
+                    Icons.arrow_forward,
+                    color: InkColors.blue,
+                    size: 20,
+                    semanticLabel: 'Текущий этап',
+                  ),
+              ],
             ],
           ),
         ),

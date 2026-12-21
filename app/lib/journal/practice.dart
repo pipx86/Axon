@@ -16,12 +16,10 @@ import 'components.dart';
 class PracticePage extends StatefulWidget {
   const PracticePage({
     super.key,
-    required this.initial,
     required this.armor,
     required this.log,
     required this.day,
   });
-  final Track initial;
   final ArmorController armor;
   final JournalLog log;
   final int day;
@@ -31,10 +29,62 @@ class PracticePage extends StatefulWidget {
 }
 
 class _PracticePageState extends State<PracticePage> {
-  late Track _track = widget.initial;
+  Track _track = Track.focus;
   late int _level = widget.log.levelFor(_track, widget.day);
   int _seed = Random().nextInt(1 << 30);
   int _case = 0;
+
+  late final _dailyLevel = widget.log.levelFor(Track.logic, widget.day);
+  late final _dailySeed = widget.log.investigationSeed(widget.day, _dailyLevel);
+  bool get _inProgress => !widget.log.edition(widget.day).complete;
+
+  bool get _isDailyCase =>
+      _inProgress &&
+      _dailySeed != null &&
+      _level == _dailyLevel &&
+      _case == _dailySeed % casesPerLevel(_level);
+
+  bool _acceptedPreviews = false;
+
+  Future<bool> _confirmPreview({required bool today}) async {
+    if (!today && _acceptedPreviews) return true;
+    final open = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        backgroundColor: InkColors.cream,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        title: Headline(today ? 'Это дело дня' : 'Заглянуть вперёд?', 26),
+        contentTextStyle: Theme.of(dialog).textTheme.bodyLarge
+            ?.copyWith(color: InkColors.ink),
+        content: Text(
+          today
+              ? 'В свободном режиме ты увидишь разбор заранее. Ответ не пойдёт в зачёт выпуска.'
+              : 'Дела из каталога могут попасть в будущие выпуски. Если хочешь сохранить интригу, выбери внимание или память.',
+        ),
+        actions: [
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: InkColors.blue),
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Не раскрывать'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: InkColors.ink,
+              foregroundColor: InkColors.cream,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(6),
+              ),
+            ),
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('Всё равно открыть'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || open != true) return false;
+    _acceptedPreviews = true;
+    return true;
+  }
 
   void _open(Widget child) =>
       Navigator.push(context, MaterialPageRoute<void>(builder: (_) => child));
@@ -75,7 +125,10 @@ class _PracticePageState extends State<PracticePage> {
                 child: Semantics(
                   selected: _level == i,
                   child: OutlinedButton(
-                    onPressed: () => setState(() => _level = i),
+                    onPressed: () => setState(() {
+                      _level = i;
+                      _case = 0;
+                    }),
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(horizontal: 2),
                       minimumSize: const Size(0, 48),
@@ -101,25 +154,47 @@ class _PracticePageState extends State<PracticePage> {
               IconButton(
                 tooltip: 'Предыдущее дело',
                 onPressed: () =>
-                    setState(() => _case = (_case - 1) % casesPerLevel),
+                    setState(() => _case = (_case - 1) % casesPerLevel(_level)),
                 icon: const Icon(Icons.arrow_back),
               ),
               Expanded(
                 child: Center(
-                  child: Caption('Дело ${_case + 1} из $casesPerLevel'),
+                  child: Caption(
+                    'Дело ${_case + 1} из ${casesPerLevel(_level)}',
+                  ),
                 ),
               ),
               IconButton(
                 tooltip: 'Следующее дело',
                 onPressed: () =>
-                    setState(() => _case = (_case + 1) % casesPerLevel),
+                    setState(() => _case = (_case + 1) % casesPerLevel(_level)),
                 icon: const Icon(Icons.arrow_forward),
               ),
             ],
           ),
+          Semantics(
+            liveRegion: true,
+            child: Headline(
+              _isDailyCase
+                  ? 'Дело дня скрыто'
+                  : investigationTitle(_level, _case),
+              28,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            _isDailyCase
+                ? 'Пройди выпуск или выбери другое дело, чтобы не узнать ответ заранее.'
+                : 'Эти дела могут встретиться в следующих выпусках.',
+            style: const TextStyle(fontSize: 14),
+          ),
         ],
         const SizedBox(height: 20),
-        IssueAction('Начать: ${_track.label.toLowerCase()}', () {
+        IssueAction('Начать: ${_track.label.toLowerCase()}', () async {
+          if (_track == Track.logic &&
+              !await _confirmPreview(today: _isDailyCase)) {
+            return;
+          }
           final seed = _track == Track.logic ? _case : _seed++;
           _open(
             TrainingRun.practice(
@@ -136,7 +211,12 @@ class _PracticePageState extends State<PracticePage> {
             alignment: Alignment.centerLeft,
             padding: EdgeInsets.zero,
           ),
-          onPressed: () {
+          onPressed: () async {
+            if (_inProgress &&
+                _dailySeed == null &&
+                !await _confirmPreview(today: true)) {
+              return;
+            }
             widget.armor.openCover();
             _open(ArmorIssue(controller: widget.armor));
           },

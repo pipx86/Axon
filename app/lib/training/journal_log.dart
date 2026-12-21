@@ -83,6 +83,9 @@ class JournalLog extends ChangeNotifier {
   bool get writeFailed => _writeFailed;
   Edition edition(int day) => _days[day] ?? Edition(day, const []);
 
+  int? get firstRecordedDay =>
+      _days.isEmpty ? null : _days.keys.reduce((a, b) => a < b ? a : b);
+
   List<Edition> completedThrough(int day) =>
       _days.values.where((item) => item.complete && item.day <= day).toList()
         ..sort((a, b) => b.day.compareTo(a.day));
@@ -90,6 +93,20 @@ class JournalLog extends ChangeNotifier {
   // The aircraft is the reader's first investigation, not a daily repeat.
   bool firstCase(int day) =>
       !_days.values.any((e) => e.day < day && e.complete);
+
+  // Only finished issues advance the rotation for their own level.
+  // The first complete issue is always the aircraft, not a catalogue case.
+  int? investigationSeed(int day, int level) {
+    int? first;
+    var count = 0;
+    for (final entry in _days.values) {
+      if (!entry.complete || entry.day >= day) continue;
+      if (first == null || entry.day < first) first = entry.day;
+      if (entry.attempts.last.level == level) count++;
+    }
+    if (first == null) return null;
+    return first + count;
+  }
 
   int levelFor(Track track, int day) {
     Attempt? latest;
