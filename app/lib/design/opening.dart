@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
-import 'first_frame.dart' if (dart.library.js_interop) 'first_frame_web.dart';
 import 'palette.dart';
 import 'wordmark.dart';
 
@@ -39,7 +38,7 @@ class _OpeningState extends State<Opening> with SingleTickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    firstVisibleFrame().then((_) {
+    WidgetsBinding.instance.endOfFrame.then((_) {
       if (mounted && !_open) _animation.forward();
     });
   }

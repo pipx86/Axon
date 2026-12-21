@@ -1,10 +1,9 @@
 import 'dart:math' as math;
-import 'dart:typed_data';
-import 'dart:ui' show PointMode;
 
 import 'package:flutter/widgets.dart';
 import 'package:path_drawing/path_drawing.dart';
 
+import '../../design/halftone.dart';
 import '../../design/palette.dart';
 import 'scene.dart';
 
@@ -79,20 +78,11 @@ class _Press {
     label.dispose();
   }
 
-  static final _dots = Float32List.fromList([
-    for (int y = -80; y <= 80; y += 4)
-      for (int x = 0; x <= 192; x += 4) ...[x.toDouble(), y.toDouble()],
-  ]);
+  static final _dots = halftone(diameter: 1.7, angle: 25 * math.pi / 180);
 
   void screen(String mask) {
     final shape = _plate(mask);
-    final bounds = shape.getBounds();
-    canvas.save();
-    canvas.clipPath(shape);
-    canvas.translate(bounds.left, bounds.top);
-    canvas.rotate(25 * math.pi / 180);
-    canvas.drawRawPoints(PointMode.points, _dots, _pen(1.7, _ink));
-    canvas.restore();
+    canvas.drawPath(shape, _dots);
   }
 
   void frame(Rect rect) => canvas.drawRect(rect.deflate(1.1), _pen(2.2, _ink));

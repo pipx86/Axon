@@ -160,22 +160,24 @@ class _SheetOfStamps extends StatelessWidget {
           curve: Curves.easeIn,
           builder: (_, opacity, child) =>
               Opacity(opacity: opacity, child: child),
-          child: Column(
-            children: [
-              for (var start = 0; start < count; start += columns)
-                Row(
-                  children: [
-                    for (var i = start; i < start + columns; i++)
-                      Expanded(
-                        child: _StampTile(
-                          index: i,
-                          stamp: copy ? round.copyAt(i) : round.original[i],
-                          onPressed: copy ? () => onAnswer(i) : null,
+          child: RepaintBoundary(
+            child: Column(
+              children: [
+                for (var start = 0; start < count; start += columns)
+                  Row(
+                    children: [
+                      for (var i = start; i < start + columns; i++)
+                        Expanded(
+                          child: _StampTile(
+                            index: i,
+                            stamp: copy ? round.copyAt(i) : round.original[i],
+                            onPressed: copy ? () => onAnswer(i) : null,
+                          ),
                         ),
-                      ),
-                  ],
-                ),
-            ],
+                    ],
+                  ),
+              ],
+            ),
           ),
         ),
       ],

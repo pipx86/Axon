@@ -73,14 +73,7 @@ class _Press {
     ..style = PaintingStyle.stroke
     ..strokeJoin = StrokeJoin.round;
   static final _cuts = <String, Path>{};
-  static final _screen = Float32List.fromList([
-    for (var y = -24; y <= 24; y++)
-      for (var x = -24; x <= 24; x++) ...[x * 4.0, y * 4.0],
-  ]);
-  static final _dot = Paint()
-    ..color = _black
-    ..strokeWidth = 1.65
-    ..strokeCap = StrokeCap.round;
+  static final _screen = halftone(diameter: 1.65, angle: math.pi * 25 / 180);
 
   Paint edge(double width, [Color color = _black]) => _edge
     ..strokeWidth = width
@@ -123,13 +116,7 @@ class _Press {
       canvas.restore();
     }
     if (color != null) canvas.drawPath(path, _ink..color = color);
-    if (dots) {
-      canvas.save();
-      canvas.clipPath(path);
-      canvas.rotate(math.pi * 25 / 180);
-      canvas.drawRawPoints(PointMode.points, _screen, _dot);
-      canvas.restore();
-    }
+    if (dots) canvas.drawPath(path, _screen);
     if (stroke > 0) canvas.drawPath(path, edge(stroke, outline));
   }
 

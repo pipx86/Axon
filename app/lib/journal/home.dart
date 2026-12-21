@@ -112,9 +112,6 @@ class _JournalHomeState extends State<JournalHome> with WidgetsBindingObserver {
             onPointerDown: still
                 ? null
                 : (event) => _pointer.value = event.position,
-            onPointerMove: still
-                ? null
-                : (event) => _pointer.value = event.position,
             onPointerUp: (_) => _pointer.value = null,
             onPointerCancel: (_) => _pointer.value = null,
             child: LayoutBuilder(

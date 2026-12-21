@@ -144,7 +144,9 @@ class _MemoryExerciseState extends State<MemoryExercise> {
           ExcludeSemantics(
             child: AspectRatio(
               aspectRatio: 3.6,
-              child: CustomPaint(painter: FilmPainter(index, total)),
+              child: RepaintBoundary(
+                child: CustomPaint(painter: FilmPainter(index, total)),
+              ),
             ),
           ),
           const SizedBox(height: 18),

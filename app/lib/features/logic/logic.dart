@@ -1,11 +1,10 @@
 import 'dart:math' as math;
-import 'dart:typed_data';
-import 'dart:ui' show PointMode;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:path_drawing/path_drawing.dart';
 
 import '../../design/exercise_sheet.dart';
+import '../../design/halftone.dart';
 import '../../design/journal.dart';
 import '../../design/palette.dart';
 import '../../design/sound.dart';
@@ -232,11 +231,13 @@ class _Evidence extends StatelessWidget {
               children: [
                 AspectRatio(
                   aspectRatio: 324 / 132,
-                  child: CustomPaint(
-                    painter: _Plate(
-                      story.scene,
-                      reveal,
-                      linked ? selection : null,
+                  child: RepaintBoundary(
+                    child: CustomPaint(
+                      painter: _Plate(
+                        story.scene,
+                        reveal,
+                        linked ? selection : null,
+                      ),
                     ),
                   ),
                 ),

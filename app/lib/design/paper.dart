@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -52,15 +53,17 @@ class Paper extends StatelessWidget {
                           child: child,
                         ),
                       ),
-                      const IgnorePointer(
-                        child: ExcludeSemantics(
-                          child: Image(
-                            image: AssetImage('assets/grain.png'),
-                            repeat: ImageRepeat.repeat,
-                            fit: BoxFit.none,
+                      // The browser composites its fixed paper texture separately.
+                      if (!kIsWeb)
+                        const IgnorePointer(
+                          child: ExcludeSemantics(
+                            child: Image(
+                              image: AssetImage('assets/grain.png'),
+                              repeat: ImageRepeat.repeat,
+                              fit: BoxFit.none,
+                            ),
                           ),
                         ),
-                      ),
                     ],
                   ),
                 ),

@@ -1,10 +1,11 @@
 import 'dart:math' as math;
-import 'dart:typed_data';
-import 'dart:ui' show PointMode;
+import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
 import 'package:path_drawing/path_drawing.dart';
 
+import '../design/halftone.dart';
 import '../design/palette.dart';
 import '../features/focus/album.dart';
 import '../features/focus/stamp_art.dart';
@@ -27,6 +28,22 @@ class _IssuePrintsState extends State<IssuePrints>
     StampArt((motif: Motif.train, large: false, small: true), 2),
     StampArt((motif: Motif.rocket, large: false, small: true), 3),
   ];
+  // CanvasKit replays a rotated vector picture even across repaint boundaries.
+  // Keep the three immutable cover prints as textures for this cover's lifetime.
+  static ui.Image _rasterize(StampArt art) {
+    const side = 496;
+    final recorder = ui.PictureRecorder();
+    art.paint(Canvas(recorder), const Size.square(496));
+    final picture = recorder.endRecording();
+    final image = picture.toImageSync(side, side);
+    picture.dispose();
+    return image;
+  }
+
+  final _textures = kIsWeb
+      ? _prints.map(_rasterize).toList(growable: false)
+      : const <ui.Image>[];
+
   late final _fan = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 510),
@@ -36,6 +53,9 @@ class _IssuePrintsState extends State<IssuePrints>
 
   @override
   void dispose() {
+    for (final image in _textures) {
+      image.dispose();
+    }
     _fan.dispose();
     super.dispose();
   }
@@ -89,12 +109,19 @@ class _IssuePrintsState extends State<IssuePrints>
                   child: Transform.rotate(angle: tilt, child: art),
                 );
               },
-              child: RepaintBoundary(
-                child: CustomPaint(
-                  painter: _prints[index],
-                  size: Size.square(side),
-                ),
-              ),
+              child: kIsWeb
+                  ? RawImage(
+                      image: _textures[index],
+                      width: side,
+                      height: side,
+                      filterQuality: FilterQuality.low,
+                    )
+                  : RepaintBoundary(
+                      child: CustomPaint(
+                        painter: _prints[index],
+                        size: Size.square(side),
+                      ),
+                    ),
             );
           }
 
@@ -113,18 +140,16 @@ class _IssuePrintsState extends State<IssuePrints>
               _hover = false;
               _settle();
             },
-            child: Listener(
+            child: GestureDetector(
+              excludeFromSemantics: true,
               behavior: HitTestBehavior.opaque,
-              onPointerDown: still
+              onTapDown: still
                   ? null
                   : (event) {
                       _point(event.localPosition, width);
                       _fan.forward();
                     },
-              onPointerMove: still
-                  ? null
-                  : (event) => _point(event.localPosition, width),
-              onPointerUp: still
+              onTapUp: still
                   ? null
                   : (_) async {
                       try {
@@ -134,7 +159,7 @@ class _IssuePrintsState extends State<IssuePrints>
                         // A new interaction took control of the fan.
                       }
                     },
-              onPointerCancel: (_) => _settle(),
+              onTapCancel: still ? null : _settle,
               child: RepaintBoundary(
                 child: Stack(
                   alignment: Alignment.center,
@@ -301,10 +326,7 @@ class _Postmark extends StatelessWidget {
 
 class _Post extends CustomPainter {
   const _Post();
-  static final _dots = Float32List.fromList([
-    for (var y = -24; y <= 24; y++)
-      for (var x = -26; x <= 26; x++) ...[x * 4.5 + (y.isOdd ? 2 : 0), y * 4.5],
-  ]);
+  static final _dots = halftone(diameter: 2.1, pitch: 4.5, staggered: true);
   static final _cloud = parseSvgPathData(
     'M0 22Q9 11 22 15C28-7 52-5 67 11Q87 8 94 21L129 26H0Z M15 31H94L61 34Z',
   );
@@ -325,17 +347,9 @@ class _Post extends CustomPainter {
     canvas.drawCircle(const Offset(20, -3), 101, paint);
     canvas.save();
     canvas.translate(20, -3);
-    canvas.clipPath(Path()..addOval(const Rect.fromLTRB(-101, -101, 101, 101)));
     canvas.rotate(-.27);
     canvas.clipRect(const Rect.fromLTRB(-105, -68, 105, 105));
-    canvas.drawRawPoints(
-      PointMode.points,
-      _dots,
-      paint
-        ..strokeWidth = 2.1
-        ..strokeCap = StrokeCap.round
-        ..color = InkColors.ink,
-    );
+    canvas.drawCircle(Offset.zero, 101, _dots);
     canvas.restore();
     paint.color = InkColors.cream;
     canvas.drawPath(_cloud.shift(const Offset(-207, -67)), paint);

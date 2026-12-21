@@ -1,10 +1,9 @@
 import 'dart:math' as math;
-import 'dart:typed_data';
-import 'dart:ui' show PointMode;
 
 import 'package:flutter/widgets.dart';
 import 'package:path_drawing/path_drawing.dart';
 
+import '../../design/halftone.dart';
 import '../../design/palette.dart';
 import 'armor.dart';
 
@@ -27,46 +26,11 @@ Paint _stroke(double width, [Color color = InkColors.ink]) => Paint()
 final _ink = _fill(InkColors.ink);
 final _paper = _fill(InkColors.cream);
 
-// The SVG pattern is anchored to the drawing's origin, not to the mask.
-// Cache the point lattice in pattern space and draw it in one call per mask.
-class _Halftone {
-  _Halftone(String data) : _mask = parseSvgPathData(data);
-
-  static const _angle = 25 * math.pi / 180;
-  static const _radius = 1.15;
-  static final _dots = _stroke(2 * _radius)..strokeCap = StrokeCap.round;
-
-  final Path _mask;
-  late final Float32List _points = _makePoints();
-
-  Float32List _makePoints() {
-    final bounds = _mask
-        .transform(Matrix4.rotationZ(-_angle).storage)
-        .getBounds()
-        .inflate(_radius);
-    final left = ((bounds.left - 2) / 4).ceil();
-    final top = ((bounds.top - 2) / 4).ceil();
-    final right = ((bounds.right - 2) / 4).floor();
-    final bottom = ((bounds.bottom - 2) / 4).floor();
-    final points = Float32List(2 * (right - left + 1) * (bottom - top + 1));
-    var i = 0;
-    for (var y = top; y <= bottom; y++) {
-      for (var x = left; x <= right; x++) {
-        points[i++] = x * 4.0 + 2;
-        points[i++] = y * 4.0 + 2;
-      }
-    }
-    return points;
-  }
-
-  void paint(Canvas canvas) {
-    canvas.save();
-    canvas.clipPath(_mask);
-    canvas.rotate(_angle);
-    canvas.drawRawPoints(PointMode.points, _points, _dots);
-    canvas.restore();
-  }
-}
+final _screen = halftone(
+  diameter: 2.3,
+  angle: 25 * math.pi / 180,
+  origin: const Offset(2, 2),
+);
 
 typedef _Fills = ({Color wings, Color body, Color motors});
 
@@ -103,9 +67,9 @@ abstract final class _Plane {
     'M-65-79H-43M43-79H65M-65-68H-43M43-68H65',
   );
   static final _shading = [
-    _Halftone('M-149-10L-17-16L-17 4L-144 8Z'),
-    _Halftone('M149-10L17-16L17 4L144 8Z'),
-    _Halftone('M0-76L17-75L7 93L0 121Z'),
+    parseSvgPathData('M-149-10L-17-16L-17 4L-144 8Z'),
+    parseSvgPathData('M149-10L17-16L17 4L144 8Z'),
+    parseSvgPathData('M0-76L17-75L7 93L0 121Z'),
   ];
   static const _hits = [
     Offset(-137, -25),
@@ -178,7 +142,7 @@ abstract final class _Plane {
     canvas.drawPath(_detail, _fine);
     canvas.drawPath(_stripes, _heavy);
     for (final mask in _shading) {
-      mask.paint(canvas);
+      canvas.drawPath(mask, _screen);
     }
     for (final hit in _hits) {
       canvas.drawCircle(hit, 4.25, _hitFill);
@@ -205,11 +169,11 @@ class _CoverPainter extends CustomPainter {
 
   static const _scene = Size(390, 340);
   static final _sun = _fill(InkColors.orange);
-  static final _sunShade = _Halftone('M90 184A131 131 0 0 0 349 184Z');
+  static final _sunShade = parseSvgPathData('M90 184A131 131 0 0 0 349 184Z');
   static final _cloud = parseSvgPathData(
     'M0 31Q6 16 24 20C28-7 67-7 75 13Q98 10 101 26L141 31ZM16 36H175L82 39Z',
   );
-  static final _cloudShade = _Halftone(
+  static final _cloudShade = parseSvgPathData(
     'M20 31Q39 16 54 27Q68 10 84 20L131 31Z',
   );
   static final _streaks = parseSvgPathData(
@@ -223,7 +187,7 @@ class _CoverPainter extends CustomPainter {
     canvas.translate(x, y);
     canvas.scale(scale);
     canvas.drawPath(_cloud, _paper);
-    _cloudShade.paint(canvas);
+    canvas.drawPath(_cloudShade, _screen);
     canvas.restore();
   }
 
@@ -239,7 +203,7 @@ class _CoverPainter extends CustomPainter {
     canvas.translate(offset.dx, offset.dy);
     canvas.scale(fitted.width / _scene.width);
     canvas.drawCircle(const Offset(220, 163), 131, _sun);
-    _sunShade.paint(canvas);
+    canvas.drawPath(_sunShade, _screen);
     _drawCloud(canvas, 272, 51, 1.2);
     _drawCloud(canvas, -45, 173, 1.3);
     canvas.drawPath(_streaks, _line);

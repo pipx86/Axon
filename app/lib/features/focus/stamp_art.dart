@@ -1,10 +1,9 @@
 import 'dart:math' as math;
-import 'dart:typed_data';
-import 'dart:ui' show PointMode;
 
 import 'package:flutter/widgets.dart';
 import 'package:path_drawing/path_drawing.dart';
 
+import '../../design/halftone.dart';
 import '../../design/palette.dart';
 import 'album.dart';
 
@@ -25,19 +24,15 @@ final _plates = <String, Path>{};
 Path _plate(String data) =>
     _plates.putIfAbsent(data, () => parseSvgPathData(data));
 
-final _dots = _screen();
-Float32List _screen() {
-  const radius = 17;
-  final dots = Float32List(2 * (2 * radius + 1) * (2 * radius + 1));
-  var i = 0;
-  for (var y = -radius; y <= radius; y++) {
-    for (var x = -radius; x <= radius; x++) {
-      dots[i++] = 50 + 3.6 * x - 1.7 * y;
-      dots[i++] = 50 + 1.7 * x + 3.6 * y;
-    }
-  }
-  return dots;
-}
+final _screens = {
+  for (final ink in const [_ink, _paper, _orange, _blue])
+    ink: halftone(
+      ink: ink,
+      origin: const Offset(50, 50),
+      pitch: const Offset(3.6, 1.7).distance,
+      angle: math.atan2(1.7, 3.6),
+    ),
+};
 
 class StampArt extends CustomPainter {
   const StampArt(this.stamp, this.number);
@@ -142,12 +137,8 @@ extension on Canvas {
     if (width > 0) drawCircle(center, radius, _stroke(_ink, width));
   }
 
-  void shade(String mask, [Color color = _ink]) {
-    save();
-    clipPath(_plate(mask));
-    drawRawPoints(PointMode.points, _dots, _stroke(color, 2));
-    restore();
-  }
+  void shade(String mask, [Color color = _ink]) =>
+      drawPath(_plate(mask), _screens[color]!);
 
   void sea() {
     shape('M-2 77H102V102H-2Z', _blue);
