@@ -15,6 +15,10 @@ Future<void> main() async {
       final text = await rootBundle.loadString('assets/fonts/$font-OFL.txt');
       yield LicenseEntryWithLineBreaks([font], text);
     }
+    yield LicenseEntryWithLineBreaks(
+      const ['Звуки интерфейса'],
+      await rootBundle.loadString('assets/sounds/CC0.txt'),
+    );
   });
   final store = LocalProgressStore();
   final controller = ArmorController(store);

@@ -1,0 +1,18 @@
+Звуки интерфейса Axon
+
+Обе исходные записи опубликованы на OpenGameArt.org на условиях Creative Commons CC0 1.0 Universal.
+https://creativecommons.org/publicdomain/zero/1.0/
+https://creativecommons.org/publicdomain/zero/1.0/legalcode.en
+
+Выбор — press.wav
+Robin Lamb, UI Sound Effects (Button Clicks, User Feedback, Notifications)
+Файл click_3.wav из ui_wav.zip. Источники автора: VCSL и VSCO 2 CE.
+https://opengameart.org/content/ui-sound-effects-button-clicks-user-feedback-notifications
+
+Перелистывание — leaf.wav
+StarNinjas, 10 Book Page Flips
+Файл book_flip.4.ogg из book_flips_-_starninjas.zip.
+https://opengameart.org/content/10-book-page-flips
+https://opengameart.org/users/starninjas
+
+Для Axon фрагменты укорочены, переведены в моно, уровень звука снижен, начало и конец сглажены. У перелистывания также приглушены низкочастотный шум и резкие высокие частоты.
