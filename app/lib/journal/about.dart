@@ -9,7 +9,7 @@ import '../training/journal_log.dart';
 import 'components.dart';
 import 'format.dart';
 
-const _version = '1.1.2 (6)';
+const _version = '1.1.3 (7)';
 
 class AboutAxon extends StatelessWidget {
   const AboutAxon({super.key, required this.log, required this.armor});

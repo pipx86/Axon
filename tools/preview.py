@@ -1,9 +1,11 @@
 import argparse
+import gzip
 import mimetypes
 import secrets
 import shutil
 import subprocess
 import sys
+from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote
@@ -43,7 +45,29 @@ class Preview(BaseHTTPRequestHandler):
         self.wfile.write(content)
 
 
+def _accepts_gzip(header):
+    for entry in header.lower().split(','):
+        coding, _, parameter = entry.partition(';')
+        if coding.strip() == 'gzip':
+            if not parameter:
+                return True
+            try:
+                return float(parameter.strip().removeprefix('q=')) > 0
+            except ValueError:
+                return False
+    return False
+
+
+@lru_cache(maxsize=12)
+def _compressed(file, revision):
+    # Reuse the compressed bytes across phones, never across rebuilds.
+    return gzip.compress(file.read_bytes(), compresslevel=5, mtime=0)
+
+
 class FlutterPreview(BaseHTTPRequestHandler):
+    protocol_version = 'HTTP/1.1'
+    compressible = {'.js', '.wasm', '.json', '.ttf', '.otf', '.html'}
+
     # Windows registry MIME associations can differ from browser expectations.
     types = {
         '.js': 'text/javascript',
@@ -53,11 +77,8 @@ class FlutterPreview(BaseHTTPRequestHandler):
         '.ttf': 'font/ttf',
         '.otf': 'font/otf',
         '.woff2': 'font/woff2',
+        '.webp': 'image/webp',
     }
-
-    def end_headers(self):
-        self.send_header('Cache-Control', 'no-store')
-        super().end_headers()
 
     def do_GET(self):
         path = unquote(self.path.partition('?')[0])
@@ -73,20 +94,41 @@ class FlutterPreview(BaseHTTPRequestHandler):
             if WEB not in file.parents or not file.is_file():
                 self.send_error(404)
                 return
-            size = file.stat().st_size
-            stream = file.open('rb')
+            stat = file.stat()
+            suffix = file.suffix.lower()
+            compress = suffix in self.compressible and stat.st_size >= 1024
+            zipped = compress and _accepts_gzip(self.headers.get('Accept-Encoding', ''))
+            tag = f'W/"{stat.st_mtime_ns:x}-{stat.st_size:x}"'
+            tags = self.headers.get('If-None-Match', '').split(',')
+            unchanged = any(t.strip() in (tag, '*') for t in tags)
+            data = None
+            if not unchanged and zipped:
+                data = _compressed(file, tag)
         except (OSError, RuntimeError):
             self.send_error(404)
             return
 
-        with stream:
-            mime = self.types.get(file.suffix.lower()) or mimetypes.guess_type(str(file))[0]
-            self.send_response(200)
-            self.send_header('Content-Type', mime or 'application/octet-stream')
-            self.send_header('Content-Length', str(size))
+        self.send_response(304 if unchanged else 200)
+        # Revalidate even the engine: a new build can replace any file in place.
+        self.send_header('Cache-Control', 'private, no-cache')
+        self.send_header('ETag', tag)
+        if compress:
+            self.send_header('Vary', 'Accept-Encoding')
+        if unchanged:
             self.end_headers()
-            if self.command == 'GET':
-                shutil.copyfileobj(stream, self.wfile)
+            return
+        mime = self.types.get(suffix) or mimetypes.guess_type(str(file))[0]
+        self.send_header('Content-Type', mime or 'application/octet-stream')
+        if data is not None:
+            self.send_header('Content-Encoding', 'gzip')
+        self.send_header('Content-Length', str(len(data) if data is not None else stat.st_size))
+        self.end_headers()
+        if self.command == 'GET':
+            if data is not None:
+                self.wfile.write(data)
+            else:
+                with file.open('rb') as stream:
+                    shutil.copyfileobj(stream, self.wfile)
 
     do_HEAD = do_GET
 

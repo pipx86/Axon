@@ -1,10 +1,12 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 import 'package:path_drawing/path_drawing.dart';
 
 import '../../design/halftone.dart';
 import '../../design/palette.dart';
+import '../../design/print.dart';
 import 'album.dart';
 
 const _ink = InkColors.ink;
@@ -40,6 +42,27 @@ class StampArt extends CustomPainter {
   final Stamp stamp;
   final int number;
 
+  // A single, immutable sheet for the lifetime of the web app. Load it before
+  // showing the cover: decoding a replacement on demand would reveal the answer.
+  static ui.Image? _sheet;
+  static final _filter = Paint()..filterQuality = FilterQuality.low;
+  static const columns = 6;
+  static const side = 336;
+  static Rect cell(Stamp stamp) {
+    final index =
+        stamp.motif.index * 4 + (stamp.large ? 2 : 0) + (stamp.small ? 1 : 0);
+    return Rect.fromLTWH(
+      (index % columns) * side.toDouble(),
+      (index ~/ columns) * side.toDouble(),
+      side.toDouble(),
+      side.toDouble(),
+    );
+  }
+
+  static Future<void> loadSheet() async {
+    _sheet = await loadPrint('assets/stamps.webp');
+  }
+
   static final _paperEdge = _perforate();
   static Path _perforate() {
     final edge = _field.inflate(6);
@@ -68,6 +91,22 @@ class StampArt extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    final sheet = _sheet;
+    if (sheet == null) {
+      paintPrint(canvas, size);
+    } else {
+      canvas.drawImageRect(sheet, cell(stamp), Offset.zero & size, _filter);
+    }
+    // Positions change on every sheet, independently of the illustration.
+    canvas.save();
+    canvas.scale(size.width / 124);
+    canvas.translate(11, 11);
+    canvas.line(_numbers[number - 1], _paper, 2.8);
+    canvas.restore();
+  }
+
+  /// Native vector print and source of the web artwork in tool/render_stamps.dart.
+  void paintPrint(Canvas canvas, Size size) {
     canvas.save();
     canvas.scale(size.width / 124);
     canvas.translate(11, 11);
@@ -99,7 +138,6 @@ class StampArt extends CustomPainter {
         canvas.mountains(stamp);
     }
     canvas.shape('M0 78H19V102H0Z', _ink, edge: _paper);
-    canvas.line(_numbers[number - 1], _paper, 2.8);
     canvas.drawRect(_field, _stroke(_ink, 3.4));
     canvas.restore();
   }

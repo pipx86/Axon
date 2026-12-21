@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'motion.dart';
 import 'palette.dart';
 import 'sound.dart';
 import 'wordmark.dart';
@@ -148,7 +149,7 @@ class IssueAction extends StatelessWidget {
         final active =
             states.contains(WidgetState.hovered) ||
             states.contains(WidgetState.focused);
-        final still = MediaQuery.disableAnimationsOf(context);
+        final still = mobileWeb || MediaQuery.disableAnimationsOf(context);
         return TweenAnimationBuilder<double>(
           tween: Tween(
             end: still

@@ -1,4 +1,10 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:material_ui/material_ui.dart';
+
+bool get mobileWeb =>
+    kIsWeb &&
+    (defaultTargetPlatform == TargetPlatform.iOS ||
+        defaultTargetPlatform == TargetPlatform.android);
 
 /// Shift the print, never the hit target. Keyboard focus receives the hover cue.
 Widget inkMovement(
@@ -10,7 +16,7 @@ Widget inkMovement(
   final over =
       states.contains(WidgetState.hovered) ||
       states.contains(WidgetState.focused);
-  if (MediaQuery.disableAnimationsOf(context)) return child!;
+  if (mobileWeb || MediaQuery.disableAnimationsOf(context)) return child!;
   return TweenAnimationBuilder<double>(
     tween: Tween(
       end: down

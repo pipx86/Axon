@@ -1,12 +1,12 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
 import 'package:path_drawing/path_drawing.dart';
 
 import '../design/halftone.dart';
 import '../design/palette.dart';
+import '../design/print.dart';
 import '../features/focus/album.dart';
 import '../features/focus/stamp_art.dart';
 import 'format.dart';
@@ -28,34 +28,17 @@ class _IssuePrintsState extends State<IssuePrints>
     StampArt((motif: Motif.train, large: false, small: true), 2),
     StampArt((motif: Motif.rocket, large: false, small: true), 3),
   ];
-  // CanvasKit replays a rotated vector picture even across repaint boundaries.
-  // Keep the three immutable cover prints as textures for this cover's lifetime.
-  static ui.Image _rasterize(StampArt art) {
-    const side = 496;
-    final recorder = ui.PictureRecorder();
-    art.paint(Canvas(recorder), const Size.square(496));
-    final picture = recorder.endRecording();
-    final image = picture.toImageSync(side, side);
-    picture.dispose();
-    return image;
-  }
-
-  final _textures = kIsWeb
-      ? _prints.map(_rasterize).toList(growable: false)
-      : const <ui.Image>[];
 
   late final _fan = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 510),
+    duration: const Duration(milliseconds: 260),
+    reverseDuration: const Duration(milliseconds: 190),
   );
   double _lean = 0;
   bool _hover = false;
 
   @override
   void dispose() {
-    for (final image in _textures) {
-      image.dispose();
-    }
     _fan.dispose();
     super.dispose();
   }
@@ -109,19 +92,12 @@ class _IssuePrintsState extends State<IssuePrints>
                   child: Transform.rotate(angle: tilt, child: art),
                 );
               },
-              child: kIsWeb
-                  ? RawImage(
-                      image: _textures[index],
-                      width: side,
-                      height: side,
-                      filterQuality: FilterQuality.low,
-                    )
-                  : RepaintBoundary(
-                      child: CustomPaint(
-                        painter: _prints[index],
-                        size: Size.square(side),
-                      ),
-                    ),
+              child: RepaintBoundary(
+                child: CustomPaint(
+                  painter: _prints[index],
+                  size: Size.square(side),
+                ),
+              ),
             );
           }
 
@@ -143,15 +119,11 @@ class _IssuePrintsState extends State<IssuePrints>
             child: GestureDetector(
               excludeFromSemantics: true,
               behavior: HitTestBehavior.opaque,
-              onTapDown: still
-                  ? null
-                  : (event) {
-                      _point(event.localPosition, width);
-                      _fan.forward();
-                    },
+              // A drag over the prints belongs entirely to the scroll view.
               onTapUp: still
                   ? null
-                  : (_) async {
+                  : (event) async {
+                      _point(event.localPosition, width);
                       try {
                         await _fan.forward().orCancel;
                         _settle();
@@ -159,7 +131,6 @@ class _IssuePrintsState extends State<IssuePrints>
                         // A new interaction took control of the fan.
                       }
                     },
-              onTapCancel: still ? null : _settle,
               child: RepaintBoundary(
                 child: Stack(
                   alignment: Alignment.center,
@@ -167,7 +138,7 @@ class _IssuePrintsState extends State<IssuePrints>
                   children: [
                     const Positioned.fill(
                       child: RepaintBoundary(
-                        child: CustomPaint(painter: _Post()),
+                        child: CustomPaint(painter: PostBackdrop()),
                       ),
                     ),
                     for (final slot in [-1, 1, 0]) stamp(slot),
@@ -324,8 +295,13 @@ class _Postmark extends StatelessWidget {
   );
 }
 
-class _Post extends CustomPainter {
-  const _Post();
+class PostBackdrop extends CustomPainter {
+  const PostBackdrop();
+  static ui.Image? _print;
+  static Future<void> load() async {
+    _print = await loadPrint('assets/post.webp');
+  }
+
   static final _dots = halftone(diameter: 2.1, pitch: 4.5, staggered: true);
   static final _cloud = parseSvgPathData(
     'M0 22Q9 11 22 15C28-7 52-5 67 11Q87 8 94 21L129 26H0Z M15 31H94L61 34Z',
@@ -340,6 +316,25 @@ class _Post extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final unit = math.min(size.width / 390, size.height / 218);
+    final sky = _print;
+    if (sky != null) {
+      // The WebP includes bleed at both edges. Crop the margins, not the sun.
+      canvas.drawImageRect(
+        sky,
+        Rect.fromCenter(
+          center: Offset(sky.width / 2, sky.height / 2),
+          width: 3 * size.width / unit,
+          height: sky.height.toDouble(),
+        ),
+        Rect.fromCenter(
+          center: size.center(Offset.zero),
+          width: size.width,
+          height: unit * 218,
+        ),
+        Paint()..filterQuality = FilterQuality.low,
+      );
+      return;
+    }
     final paint = Paint()..color = InkColors.orange;
     canvas.save();
     canvas.translate(size.width / 2, size.height / 2);
@@ -372,5 +367,5 @@ class _Post extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Post oldDelegate) => false;
+  bool shouldRepaint(PostBackdrop oldDelegate) => false;
 }

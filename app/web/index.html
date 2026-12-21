@@ -8,6 +8,7 @@
   <meta name="description" content="Три задания в день: внимание, память и логика. Проверь свою версию и узнай, что упустил.">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Axon">
+  <link rel="preload" href="main.dart.js" as="script">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
   <link rel="icon" type="image/png" href="favicon.png">
   <link rel="manifest" href="manifest.json">
@@ -45,7 +46,7 @@
     </svg>
   </div>
   <script>
-    // Keep the journal still during startup; only the browser's two layers move.
+    // Bounce during the download, not after the first usable Flutter frame.
     const sheet = document.getElementById('loading');
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     let ready = false;
@@ -55,9 +56,7 @@
       if (ready) sheet.remove();
     }
     sheet.addEventListener('click', dismiss);
-    window.addEventListener('flutter-first-frame', () => {
-      ready = true;
-      if (skip || reduced.matches || !sheet.animate) return dismiss();
+    if (!reduced.matches && sheet.animate) {
       document.getElementById('eye').animate([
         {transform: 'none'},
         {offset: .08, transform: 'scale(1.05, .84)', easing: 'ease-out'},
@@ -65,10 +64,14 @@
         {offset: .63, transform: 'scale(1.05, .82)', easing: 'ease-out'},
         {offset: .8, transform: 'translateY(-6px)', easing: 'ease-in'},
         {transform: 'none'}
-      ], 780);
+      ], 620);
+    }
+    window.addEventListener('flutter-first-frame', () => {
+      ready = true;
+      if (skip || reduced.matches || !sheet.animate) return dismiss();
       const lift = sheet.animate(
         [{transform: 'none'}, {transform: 'translateY(-100%)'}],
-        {delay: 714, duration: 476, easing: 'cubic-bezier(.65,0,.35,1)', fill: 'forwards'}
+        {duration: 310, easing: 'cubic-bezier(.65,0,.35,1)', fill: 'forwards'}
       );
       lift.onfinish = dismiss;
     }, {once: true});

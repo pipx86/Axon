@@ -5,6 +5,8 @@ import 'package:flutter/widgets.dart';
 import 'app.dart';
 import 'design/sound.dart';
 import 'features/armor/armor.dart';
+import 'features/focus/stamp_art.dart';
+import 'journal/cover_art.dart';
 import 'progress/progress_store.dart';
 import 'training/journal_log.dart';
 
@@ -15,10 +17,9 @@ Future<void> main() async {
       final text = await rootBundle.loadString('assets/fonts/$font-OFL.txt');
       yield LicenseEntryWithLineBreaks([font], text);
     }
-    yield LicenseEntryWithLineBreaks(
-      const ['Звуки интерфейса'],
-      await rootBundle.loadString('assets/sounds/CC0.txt'),
-    );
+    yield LicenseEntryWithLineBreaks(const [
+      'Звуки интерфейса',
+    ], await rootBundle.loadString('assets/sounds/CC0.txt'));
   });
   final store = LocalProgressStore();
   final controller = ArmorController(store);
@@ -27,6 +28,8 @@ Future<void> main() async {
     controller.restore(),
     log.restore(),
     JournalSound.restore(),
+    if (kIsWeb) StampArt.loadSheet(),
+    if (kIsWeb) PostBackdrop.load(),
   ]);
   runApp(AxonApp(armor: controller, log: log));
 }
