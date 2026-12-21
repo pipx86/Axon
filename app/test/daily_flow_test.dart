@@ -1,4 +1,5 @@
 import 'package:axon/app.dart';
+import 'package:axon/design/wordmark.dart';
 import 'package:axon/features/armor/armor.dart';
 import 'package:axon/features/focus/album.dart';
 import 'package:axon/features/memory/scene.dart';
@@ -142,6 +143,78 @@ void main() {
     await tester.scrollUntilVisible(button, 300);
     await press(tester, button);
   }
+
+  testWidgets(
+    'A fresh launch lifts the logo away once and a tap can skip it without starting a lesson',
+    (tester) async {
+      phone(tester);
+      final disk = _Local();
+      final log = JournalLog(disk);
+      Future<void> launch() => tester.pumpWidget(
+        AxonApp(key: UniqueKey(), log: log, armor: ArmorController(disk)),
+      );
+      final intro = find.byWidgetPredicate(
+        (w) => w is Wordmark && w.intro != null,
+      );
+      await launch();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 220));
+      final initial = tester.getCenter(intro).dy;
+      await tester.pump(const Duration(milliseconds: 700));
+      expect(tester.getCenter(intro).dy, lessThan(initial));
+      await tester.pumpAndSettle();
+      expect(intro, findsNothing);
+      await press(tester, find.text('Свободный режим'));
+      await press(tester, find.byTooltip('Назад'));
+      expect(intro, findsNothing);
+      await launch();
+      await tester.tapAt(tester.getCenter(find.text('Начать занятие')));
+      await tester.pump();
+      expect(intro, findsNothing);
+      expect(find.byType(TrainingRun), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'Reduced motion opens the completed issue directly with each score accessible on narrow screens',
+    (tester) async {
+      phone(tester);
+      tester.view.physicalSize = const Size(320, 568);
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.65;
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final disk = _Local();
+      final log = JournalLog(disk);
+      for (final track in Track.values) {
+        log.record(
+          dayOf(DateTime.now()),
+          track,
+          Attempt(
+            1,
+            ExerciseScore(correct: track.index, total: 3, insight: 'Разбор'),
+            11,
+          ),
+        );
+      }
+      await tester.pumpWidget(AxonApp(log: log, armor: ArmorController(disk)));
+      expect(find.byType(Wordmark), findsOneWidget);
+      expect(find.text('Верных ответов за день: 3 из 9.'), findsOneWidget);
+      for (final n in [0, 1, 2]) {
+        final score = find.text('$n/3');
+        await tester.ensureVisible(score);
+        await tester.pumpAndSettle();
+        expect(score.hitTestable(), findsOneWidget);
+      }
+      await press(tester, find.text('Посмотреть итоги'));
+      expect(find.text('3/9'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 
   const attempt = Attempt(
     1,

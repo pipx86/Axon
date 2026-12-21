@@ -3,194 +3,360 @@ import 'dart:typed_data';
 import 'dart:ui' show PointMode;
 
 import 'package:flutter/widgets.dart';
+import 'package:path_drawing/path_drawing.dart';
 
 import '../design/palette.dart';
+import '../features/focus/album.dart';
+import '../features/focus/stamp_art.dart';
+import 'format.dart';
 
-/// The lookout: a magnifying glass printed over a sun and an orbital grid.
-class Lookout extends StatelessWidget {
-  const Lookout({super.key, required this.progress});
+/// One print per section. The active sheet comes to the front, then the three
+/// spread out together. These are cover prints, never clues from the daily seed.
+class IssuePrints extends StatefulWidget {
+  const IssuePrints({super.key, required this.progress});
   final int progress;
 
   @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: RepaintBoundary(
-      child: TweenAnimationBuilder<double>(
-        tween: Tween(begin: 0, end: 1),
-        duration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : const Duration(milliseconds: 720),
-        curve: Curves.easeOutCubic,
-        builder: (context, t, _) => CustomPaint(
-          painter: _LookoutPainter(t, progress),
-          size: Size.infinite,
+  State<IssuePrints> createState() => _IssuePrintsState();
+}
+
+class _IssuePrintsState extends State<IssuePrints>
+    with SingleTickerProviderStateMixin {
+  static const _prints = [
+    StampArt((motif: Motif.whale, large: true, small: false), 1),
+    StampArt((motif: Motif.train, large: false, small: true), 2),
+    StampArt((motif: Motif.rocket, large: false, small: true), 3),
+  ];
+  late final _fan = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 510),
+  );
+  double _lean = 0;
+  bool _hover = false;
+
+  @override
+  void dispose() {
+    _fan.dispose();
+    super.dispose();
+  }
+
+  void _point(Offset point, double width) {
+    final next = (2 * point.dx / width - 1).clamp(-1.0, 1.0);
+    if ((next - _lean).abs() > .025) setState(() => _lean = next);
+  }
+
+  void _settle() {
+    if (!_hover) _fan.reverse();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final still = MediaQuery.disableAnimationsOf(context);
+    final finished = widget.progress == 3;
+    final center = finished ? 1 : widget.progress;
+    return ExcludeSemantics(
+      child: LayoutBuilder(
+        builder: (context, size) {
+          final width = size.maxWidth;
+          final unit = math.min(width / 390, size.maxHeight / 218);
+          Widget stamp(int slot) {
+            final index = (center + slot) % 3;
+            final main = slot == 0 && !finished;
+            final side =
+                (main
+                    ? 196.0
+                    : finished
+                    ? 137.0
+                    : 133.0) *
+                unit;
+            return AnimatedBuilder(
+              animation: _fan,
+              builder: (_, art) {
+                final f = still
+                    ? 0.0
+                    : Curves.easeOutCubic.transform(_fan.value);
+                final tilt =
+                    (main ? -.13 : slot * .24) +
+                    f * (.075 * _lean + slot * .12);
+                return Transform.translate(
+                  offset:
+                      Offset(
+                        slot * ((finished ? 111 : 99) + f * 13) + _lean * 9 * f,
+                        (slot == 0 ? -4 : 9 + slot * 6) +
+                            f * (slot == 0 ? -6 : -14 - _lean * slot * 10),
+                      ) *
+                      unit,
+                  child: Transform.rotate(angle: tilt, child: art),
+                );
+              },
+              child: RepaintBoundary(
+                child: CustomPaint(
+                  painter: _prints[index],
+                  size: Size.square(side),
+                ),
+              ),
+            );
+          }
+
+          return MouseRegion(
+            onEnter: still
+                ? null
+                : (event) {
+                    _hover = true;
+                    _point(event.localPosition, width);
+                    _fan.forward();
+                  },
+            onHover: still
+                ? null
+                : (event) => _point(event.localPosition, width),
+            onExit: (_) {
+              _hover = false;
+              _settle();
+            },
+            child: Listener(
+              behavior: HitTestBehavior.opaque,
+              onPointerDown: still
+                  ? null
+                  : (event) {
+                      _point(event.localPosition, width);
+                      _fan.forward();
+                    },
+              onPointerMove: still
+                  ? null
+                  : (event) => _point(event.localPosition, width),
+              onPointerUp: still
+                  ? null
+                  : (_) async {
+                      try {
+                        await _fan.forward().orCancel;
+                        _settle();
+                      } on TickerCanceled {
+                        // A new interaction took control of the fan.
+                      }
+                    },
+              onPointerCancel: (_) => _settle(),
+              child: RepaintBoundary(
+                child: Stack(
+                  alignment: Alignment.center,
+                  clipBehavior: Clip.none,
+                  children: [
+                    const Positioned.fill(
+                      child: RepaintBoundary(
+                        child: CustomPaint(painter: _Post()),
+                      ),
+                    ),
+                    for (final slot in [-1, 1, 0]) stamp(slot),
+                    if (finished)
+                      Transform.rotate(
+                        angle: -.15,
+                        child: Transform.scale(
+                          scale: unit,
+                          child: const _Postmark(),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// The postmark is also the date of the issue. Large text uses a regular
+/// caption instead of trying to squeeze the date into the die.
+class Dateline extends StatelessWidget {
+  const Dateline({super.key, required this.date, required this.width});
+  final DateTime date;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) {
+    final day = weekdays[date.weekday - 1];
+    final digits =
+        '${date.day.toString().padLeft(2, '0')}.${date.month.toString().padLeft(2, '0')}';
+    return Semantics(
+      label: '$day, ${calendarDate(date)} ${date.year}',
+      excludeSemantics: true,
+      child: Transform.rotate(
+        angle: .19,
+        child: SizedBox.square(
+          dimension: width,
+          child: FittedBox(
+            child: CustomPaint(
+              painter: const _Cancel(),
+              child: SizedBox.square(
+                dimension: 94,
+                child: DefaultTextStyle(
+                  style: const TextStyle(
+                    fontFamily: 'IBM Plex Mono',
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    height: 1,
+                    color: InkColors.cream,
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(day.toUpperCase(), textScaler: TextScaler.noScaling),
+                      const SizedBox(height: 10),
+                      Text(
+                        digits,
+                        textScaler: TextScaler.noScaling,
+                        style: const TextStyle(fontSize: 21),
+                      ),
+                      const SizedBox(height: 10),
+                      Text('${date.year}', textScaler: TextScaler.noScaling),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Cancel extends CustomPainter {
+  const _Cancel();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final pen = Paint()
+      ..style = PaintingStyle.stroke
+      ..color = InkColors.cream
+      ..strokeWidth = 2;
+    const c = Offset(47, 47);
+    canvas.drawCircle(c, 45, pen);
+    canvas.drawCircle(c, 40, pen..strokeWidth = 1);
+    for (final y in [32.0, 62.0]) {
+      canvas.drawLine(Offset(5, y), Offset(89, y), pen..strokeWidth = 1.6);
+    }
+    for (final x in [30.0, 64.0]) {
+      canvas.drawCircle(Offset(x, 21), 2.3, pen..style = PaintingStyle.fill);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Cancel oldDelegate) => false;
+}
+
+class Perforation extends StatelessWidget {
+  const Perforation({super.key});
+
+  @override
+  Widget build(BuildContext context) =>
+      const SizedBox(height: 7, child: CustomPaint(painter: _Tear()));
+}
+
+class _Tear extends CustomPainter {
+  const _Tear();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final pitch = size.width / (size.width / 14).round();
+    final ink = Paint()..color = InkColors.cream;
+    for (var x = pitch / 2; x < size.width; x += pitch) {
+      canvas.drawCircle(Offset(x, size.height), pitch * .38, ink);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Tear oldDelegate) => false;
+}
+
+class _Postmark extends StatelessWidget {
+  const _Postmark();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    color: InkColors.cream,
+    padding: const EdgeInsets.all(3),
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border.all(color: InkColors.blue, width: 3),
+      ),
+      child: const Padding(
+        padding: EdgeInsets.fromLTRB(13, 6, 12, 8),
+        child: Text(
+          'ПРОЙДЕНО',
+          textScaler: TextScaler.noScaling,
+          style: TextStyle(
+            fontFamily: 'Oswald',
+            height: 1,
+            fontSize: 32,
+            letterSpacing: 2,
+            color: InkColors.blue,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ),
     ),
   );
 }
 
-class _LookoutPainter extends CustomPainter {
-  const _LookoutPainter(this.t, this.progress);
-  final double t;
-  final int progress;
-
-  static const _cream = InkColors.cream;
-  static const _ink = InkColors.ink;
-  static const _blue = InkColors.blue;
-  static const _orange = InkColors.orange;
+class _Post extends CustomPainter {
+  const _Post();
   static final _dots = Float32List.fromList([
     for (var y = -24; y <= 24; y++)
       for (var x = -26; x <= 26; x++) ...[x * 4.5 + (y.isOdd ? 2 : 0), y * 4.5],
   ]);
-  static final _shade = Paint()
-    ..strokeWidth = 2.2
-    ..strokeCap = StrokeCap.round
-    ..color = _ink;
-  static final _eye = Path()
-    ..moveTo(-86, 0)
-    ..cubicTo(-40, -59, 38, -66, 86, 0)
-    ..cubicTo(42, 62, -45, 59, -86, 0)
-    ..close();
-  static final _iris = _engrave();
-
-  static Path _engrave() {
-    final lines = Path();
-    for (var i = 0; i < 80; i++) {
-      final a = math.pi * i / 40;
-      final x = math.cos(a), y = math.sin(a);
-      final inner = 25.0 + (i % 3) * 2;
-      lines
-        ..moveTo(x * inner, y * inner)
-        ..lineTo(39 * x, 39 * y);
-    }
-    return lines;
-  }
+  static final _cloud = parseSvgPathData(
+    'M0 22Q9 11 22 15C28-7 52-5 67 11Q87 8 94 21L129 26H0Z M15 31H94L61 34Z',
+  );
+  static final _trail = parseSvgPathData(
+    'M-100 0 Q-85-7-70 0 T-40 0 T-10 0 T20 0 T50 0 T80 0 T110 0',
+  );
+  static final _star = parseSvgPathData(
+    'M0 -14Q1 -1 11 0Q1 1 0 14Q-1 1 -11 0Q-1 -1 0 -14Z',
+  );
 
   @override
   void paint(Canvas canvas, Size size) {
-    final scale = math.min(size.width / 390, size.height / 248);
+    final unit = math.min(size.width / 390, size.height / 218);
+    final paint = Paint()..color = InkColors.orange;
     canvas.save();
     canvas.translate(size.width / 2, size.height / 2);
-    canvas.scale(scale);
-    final paint = Paint();
-    Paint fill(Color c) => paint
-      ..style = PaintingStyle.fill
-      ..color = c;
-    Paint pen(Color c, double width) => paint
+    canvas.scale(unit);
+    canvas.drawCircle(const Offset(20, -3), 101, paint);
+    canvas.save();
+    canvas.translate(20, -3);
+    canvas.clipPath(Path()..addOval(const Rect.fromLTRB(-101, -101, 101, 101)));
+    canvas.rotate(-.27);
+    canvas.clipRect(const Rect.fromLTRB(-105, -68, 105, 105));
+    canvas.drawRawPoints(
+      PointMode.points,
+      _dots,
+      paint
+        ..strokeWidth = 2.1
+        ..strokeCap = StrokeCap.round
+        ..color = InkColors.ink,
+    );
+    canvas.restore();
+    paint.color = InkColors.cream;
+    canvas.drawPath(_cloud.shift(const Offset(-207, -67)), paint);
+    canvas.drawPath(_cloud.shift(const Offset(108, -84)), paint);
+    canvas.drawPath(_star.shift(const Offset(-88, -78)), paint);
+    canvas.drawPath(_star.shift(const Offset(159, -21)), paint);
+    canvas.save();
+    canvas.rotate(-.115);
+    paint
       ..style = PaintingStyle.stroke
-      ..strokeWidth = width
-      ..color = c;
-    void star(double x, double y, double r) {
-      final path = Path()
-        ..moveTo(x - r, y)
-        ..quadraticBezierTo(x, y, x, y - r * 1.35)
-        ..quadraticBezierTo(x, y, x + r, y)
-        ..quadraticBezierTo(x, y, x, y + r * 1.35)
-        ..quadraticBezierTo(x, y, x - r, y);
-      canvas.drawPath(path, fill(_cream));
-    }
-
-    void shade(Path mask) {
-      canvas.save();
-      canvas.clipPath(mask);
-      canvas.rotate(.16);
-      canvas.drawRawPoints(PointMode.points, _dots, _shade);
-      canvas.restore();
-    }
-
-    canvas.save();
-    canvas.translate(16, 0);
-    canvas.drawCircle(Offset.zero, 107, fill(_orange));
-    shade(
-      Path()
-        ..addArc(const Rect.fromLTWH(-107, -107, 214, 214), .18, math.pi - .36)
-        ..close(),
-    );
-    canvas.restore();
-    canvas.save();
-    canvas.rotate(-.29);
-    for (final h in [42.0, 56.0]) {
-      canvas.drawOval(
-        Rect.fromCenter(center: Offset.zero, width: 401, height: h * 2),
-        pen(_cream, 1),
-      );
-    }
-    canvas.drawCircle(const Offset(-159, -34), 5, fill(_cream));
-    canvas.drawCircle(const Offset(135, -41), 3, fill(_cream));
-    canvas.restore();
-    star(-138, -57, 14);
-    star(141, -86, 8);
-    star(156, 15, 12);
-    star(-120, 89, 7);
-    for (final p in [
-      const Offset(-164, 80),
-      const Offset(172, -27),
-      const Offset(82, -98),
-    ]) {
-      canvas.drawLine(
-        p - const Offset(6, 0),
-        p + const Offset(6, 0),
-        pen(_cream, 1.3),
-      );
-      canvas.drawLine(p - const Offset(0, 6), p + const Offset(0, 6), paint);
-    }
-
-    canvas.translate(-15, -8);
-    canvas.rotate(-.13 + (1 - t) * .18);
-    // The handle sits behind the ring, like a second pass of the press.
-    canvas.save();
-    canvas.rotate(.79);
-    final grip = RRect.fromRectAndRadius(
-      const Rect.fromLTWH(108, -16, 82, 32),
-      const Radius.circular(7),
-    );
-    canvas.drawRect(const Rect.fromLTWH(78, -10, 50, 20), fill(_ink));
-    canvas.drawRRect(grip.shift(const Offset(6, 4)), fill(_ink));
-    canvas.drawRRect(grip, fill(_cream));
-    canvas.drawRRect(grip, pen(_ink, 3));
-    canvas.drawRect(const Rect.fromLTWH(119, -16, 7, 32), fill(_ink));
-    for (double x = 132; x < 182; x += 5) {
-      canvas.drawLine(Offset(x, 14), Offset(x + 5, 3), pen(_ink, 1.8));
+      ..strokeWidth = 1.6;
+    final x = size.width / (2 * unit);
+    for (final y in [35.0, 43.0, 51.0, 59.0]) {
+      for (final side in [-1, 1]) {
+        canvas.drawPath(_trail.shift(Offset(side * x, y)), paint);
+      }
     }
     canvas.restore();
-    canvas.drawCircle(const Offset(5, 6), 97, fill(_ink));
-    canvas.drawCircle(Offset.zero, 97, fill(_cream));
-    canvas.drawCircle(Offset.zero, 97, pen(_ink, 3));
-    canvas.drawCircle(Offset.zero, 88, pen(_ink, 2));
-    canvas.drawCircle(Offset.zero, 84, fill(_cream));
-    for (var i = 0; i < 36; i++) {
-      final a = i * math.pi / 18;
-      final x = math.cos(a), y = math.sin(a);
-      if (y.abs() < .32) continue;
-      final radius = 73 - y.abs() * 20 + i % 3;
-      canvas.drawLine(
-        Offset(radius * x, radius * y),
-        Offset(80 * x, 80 * y),
-        pen(_ink, i.isEven ? 1.7 : 1),
-      );
-    }
-    canvas.drawPath(_eye, fill(_cream));
-    canvas.save();
-    canvas.clipPath(_eye);
-    canvas.translate(-13 * (1 - t) + (progress - 1.5) * 3, -2);
-    canvas.drawCircle(Offset.zero, 45, fill(_blue));
-    canvas.drawCircle(Offset.zero, 45, pen(_ink, 2.4));
-    canvas.drawPath(_iris, pen(_cream, 1.25));
-    canvas.drawCircle(Offset.zero, 23, fill(_ink));
-    canvas.drawCircle(const Offset(9, -10), 8, fill(_cream));
-    canvas.drawCircle(const Offset(-6, 7), 3, fill(_cream));
-    canvas.restore();
-    canvas.drawPath(_eye, pen(_ink, 3.8));
-    canvas.drawPath(
-      Path()
-        ..moveTo(-71, -23)
-        ..quadraticBezierTo(2, -88, 68, -27),
-      pen(_ink, 1.6),
-    );
     canvas.restore();
   }
 
   @override
-  bool shouldRepaint(_LookoutPainter oldDelegate) =>
-      oldDelegate.t != t || oldDelegate.progress != progress;
+  bool shouldRepaint(_Post oldDelegate) => false;
 }

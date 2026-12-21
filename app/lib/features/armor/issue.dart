@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../design/journal.dart';
 import '../../design/palette.dart';
 import '../../design/paper.dart';
+import '../../design/sound.dart';
 import '../../training/exercise.dart';
 import 'armor.dart';
 import 'artwork.dart';
@@ -79,6 +80,10 @@ class _Page extends StatelessWidget {
       final headlineSize = width * (short ? .128 : .143);
       final progress = state.progress;
       final zone = state.zone;
+      void select(Zone next) {
+        if (next != zone) JournalSound.press.play();
+        controller.select(next);
+      }
 
       return SingleChildScrollView(
         primary: false,
@@ -174,13 +179,13 @@ class _Page extends StatelessWidget {
                               height: width * .68,
                               child: PlaneDiagram(
                                 selected: zone,
-                                onSelect: controller.select,
+                                onSelect: select,
                               ),
                             ),
                           ),
                         ),
                       ),
-                      _Options(selected: zone, select: controller.select),
+                      _Options(selected: zone, select: select),
                       SizedBox(height: gap * .7),
                       IssueAction(
                         'Проверить версию',

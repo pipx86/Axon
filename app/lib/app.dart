@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'design/palette.dart';
+import 'design/opening.dart';
+import 'design/motion.dart';
 import 'features/armor/armor.dart';
 import 'journal/home.dart';
 import 'training/journal_log.dart';
@@ -20,8 +22,19 @@ class AxonApp extends StatelessWidget {
       visualDensity: VisualDensity.standard,
       materialTapTargetSize: MaterialTapTargetSize.padded,
       colorScheme: ColorScheme.fromSeed(seedColor: InkColors.blue),
+      outlinedButtonTheme: const OutlinedButtonThemeData(
+        style: ButtonStyle(foregroundBuilder: inkMovement),
+      ),
+      textButtonTheme: const TextButtonThemeData(
+        style: ButtonStyle(foregroundBuilder: inkMovement),
+      ),
+      iconButtonTheme: const IconButtonThemeData(
+        style: ButtonStyle(foregroundBuilder: inkMovement),
+      ),
       scaffoldBackgroundColor: InkColors.blue,
     ),
-    home: JournalHome(armor: armor, log: log),
+    home: Opening(
+      child: JournalHome(armor: armor, log: log),
+    ),
   );
 }

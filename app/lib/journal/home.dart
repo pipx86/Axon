@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../design/journal.dart';
 import '../design/palette.dart';
 import '../design/paper.dart';
+import '../design/sound.dart';
 import '../design/wordmark.dart';
 import '../features/armor/armor.dart';
 import '../training/exercise.dart';
@@ -29,6 +30,7 @@ class JournalHome extends StatefulWidget {
 class _JournalHomeState extends State<JournalHome> with WidgetsBindingObserver {
   late DateTime _now;
   Timer? _boundary;
+  final _pointer = ValueNotifier<Offset?>(null);
 
   @override
   void initState() {
@@ -53,6 +55,7 @@ class _JournalHomeState extends State<JournalHome> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _boundary?.cancel();
+    _pointer.dispose();
     super.dispose();
   }
 
@@ -76,7 +79,7 @@ class _JournalHomeState extends State<JournalHome> with WidgetsBindingObserver {
         'Смотри\nв оба',
         'Запомни\nдетали',
         'Проверь\nверсию',
-        'Выпуск\nпройден',
+        'До\nзавтра!',
       ][count];
       final greeting = switch (_now.hour) {
         < 6 => 'Доброй ночи',
@@ -94,239 +97,313 @@ class _JournalHomeState extends State<JournalHome> with WidgetsBindingObserver {
         }
       }
 
+      void practice() =>
+          _open(PracticePage(log: log, day: day, armor: widget.armor));
+
+      final still = MediaQuery.disableAnimationsOf(context);
       return Paper(
         background: InkColors.blue,
-        child: LayoutBuilder(
-          builder: (context, bounds) {
-            final width = bounds.maxWidth;
-            final compact = bounds.maxHeight < 745;
-            final inset = width * .054;
-            final heroHeight = (bounds.maxHeight - (compact ? 550 : 608)).clamp(
-              width * .45,
-              width * .76,
-            );
-            return SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(inset, 8, inset, 0),
+        child: MouseRegion(
+          onExit: (_) => _pointer.value = null,
+          child: Listener(
+            onPointerHover: still
+                ? null
+                : (event) => _pointer.value = event.position,
+            onPointerDown: still
+                ? null
+                : (event) => _pointer.value = event.position,
+            onPointerMove: still
+                ? null
+                : (event) => _pointer.value = event.position,
+            onPointerUp: (_) => _pointer.value = null,
+            onPointerCancel: (_) => _pointer.value = null,
+            child: LayoutBuilder(
+              builder: (context, bounds) {
+                final width = bounds.maxWidth;
+                final compact = bounds.maxHeight < 745;
+                final inset = width * .054;
+                final height = (bounds.maxHeight - (compact ? 553 : 627)).clamp(
+                  width * .50,
+                  width * .66,
+                );
+                final large = MediaQuery.textScalerOf(context).scale(16) > 19;
+                return ColoredBox(
+                  color: InkColors.cream,
+                  child: SingleChildScrollView(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Wordmark(width: width * .28),
-                            const SizedBox(width: 8),
-                            Flexible(
-                              child: Semantics(
-                                button: true,
-                                label: 'Мой прогресс',
-                                child: InkWell(
-                                  onTap: stats,
-                                  child: ConstrainedBox(
-                                    constraints: const BoxConstraints(
-                                      minHeight: 48,
+                        Material(
+                          color: InkColors.blue,
+                          textStyle: DefaultTextStyle.of(context).style,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Padding(
+                                padding: EdgeInsets.fromLTRB(
+                                  inset,
+                                  7,
+                                  inset,
+                                  0,
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    _Header(
+                                      width: width,
+                                      pointer: _pointer,
+                                      streak: streak,
+                                      stats: stats,
                                     ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
+                                    const Divider(
+                                      color: InkColors.cream,
+                                      height: 2,
+                                      thickness: 1.5,
+                                    ),
+                                    SizedBox(height: compact ? 8 : 13),
+                                    if (large)
+                                      Caption(
+                                        '${weekdays[_now.weekday - 1]}, ${calendarDate(_now)}',
+                                      ),
+                                    Row(
                                       children: [
-                                        const Icon(
-                                          Icons.local_fire_department,
-                                          color: InkColors.orange,
-                                          size: 21,
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Flexible(
-                                          child: Text(
-                                            pluralDays(streak),
-                                            style: const TextStyle(
-                                              fontWeight: FontWeight.w700,
-                                              fontSize: 14,
-                                            ),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Caption(greeting),
+                                              SizedBox(height: compact ? 6 : 9),
+                                              Headline(
+                                                title,
+                                                width * (compact ? .13 : .145),
+                                              ),
+                                            ],
                                           ),
                                         ),
-                                        const SizedBox(width: 14),
-                                        const Icon(
-                                          Icons.equalizer,
-                                          color: InkColors.cream,
-                                          size: 25,
-                                        ),
+                                        if (!large)
+                                          Dateline(
+                                            date: _now,
+                                            width: width * .245,
+                                          ),
                                       ],
                                     ),
+                                  ],
+                                ),
+                              ),
+                              SizedBox(
+                                height: height,
+                                child: IssuePrints(progress: count),
+                              ),
+                              Padding(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: inset,
+                                ),
+                                child: Text(
+                                  switch (count) {
+                                    0 =>
+                                      'На листе подменили одну марку. Какую?',
+                                    1 =>
+                                      'Один взгляд на перрон. Что запомнишь?',
+                                    2 when firstCase =>
+                                      'Пробоин много. А где нужна броня?',
+                                    2 => 'Три версии. Какая выдержит проверку?',
+                                    _ =>
+                                      'Верных ответов за день: ${today.correct} из ${today.total}.',
+                                  },
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
                               ),
-                            ),
-                          ],
+                              Padding(
+                                padding: EdgeInsets.fromLTRB(
+                                  inset,
+                                  12,
+                                  inset,
+                                  compact ? 15 : 19,
+                                ),
+                                child: IssueAction(
+                                  today.complete
+                                      ? 'Посмотреть итоги'
+                                      : count == 0
+                                      ? 'Начать занятие'
+                                      : 'Продолжить занятие',
+                                  start,
+                                  light: true,
+                                ),
+                              ),
+                              const Perforation(),
+                            ],
+                          ),
                         ),
-                        const Divider(
+                        Material(
                           color: InkColors.cream,
-                          height: 2,
-                          thickness: 1.5,
-                        ),
-                        SizedBox(height: compact ? 10 : 14),
-                        Wrap(
-                          alignment: WrapAlignment.spaceBetween,
-                          spacing: 10,
-                          runSpacing: 4,
-                          children: [
-                            Caption(greeting),
-                            Caption(
-                              '${weekdays[_now.weekday - 1]}, ${calendarDate(_now)}',
+                          textStyle: DefaultTextStyle.of(context).style
+                              .copyWith(color: InkColors.ink),
+                          child: Padding(
+                            padding: EdgeInsets.fromLTRB(inset, 13, inset, 10),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                if (log.readFailed || log.writeFailed)
+                                  SaveNotice(
+                                    readError: log.readFailed,
+                                    onRetry: log.retry,
+                                  ),
+                                Wrap(
+                                  alignment: WrapAlignment.spaceBetween,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  spacing: 10,
+                                  children: [
+                                    const Headline('В номере', 22),
+                                    Caption(
+                                      '$count из 3  /  ${today.complete ? clock(today.seconds) : '≈ 5 мин'}',
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                const Divider(
+                                  height: 2,
+                                  thickness: 2,
+                                  color: InkColors.ink,
+                                ),
+                                for (final track in Track.values)
+                                  TrackLine(
+                                    track: track,
+                                    label: track == Track.logic && firstCase
+                                        ? 'Куда поставить броню?'
+                                        : track.title,
+                                    score: track.index < count
+                                        ? today.attempts[track.index].score
+                                        : null,
+                                    onTap: track.index == count ? start : null,
+                                  ),
+                                const SizedBox(height: 4),
+                                Wrap(
+                                  alignment: WrapAlignment.spaceBetween,
+                                  spacing: 12,
+                                  children: [
+                                    _SectionLink('Свободный режим', practice),
+                                    _SectionLink('Прогресс', stats),
+                                  ],
+                                ),
+                              ],
                             ),
-                          ],
+                          ),
                         ),
-                        SizedBox(height: compact ? 10 : 14),
-                        Headline(title, width * (compact ? .127 : .145)),
                       ],
                     ),
                   ),
-                  SizedBox(
-                    height: heroHeight,
-                    child: Lookout(progress: count),
-                  ),
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: inset),
-                    child: Text(switch (count) {
-                      0 => 'На листе подменили одну марку. Какую?',
-                      1 => 'Один взгляд на перрон. Что останется в памяти?',
-                      2 when firstCase => 'Пробоин много. А где нужна броня?',
-                      2 => 'Три версии. Какая выдержит проверку?',
-                      _ => 'Все три этапа позади. Что ты заметил?',
-                    }, style: const TextStyle(fontWeight: FontWeight.w700)),
-                  ),
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      inset,
-                      12,
-                      inset,
-                      compact ? 15 : 21,
-                    ),
-                    child: IssueAction(
-                      today.complete
-                          ? 'Посмотреть итоги'
-                          : count == 0
-                          ? 'Начать занятие'
-                          : 'Продолжить занятие',
-                      start,
-                      light: true,
-                    ),
-                  ),
-                  Material(
-                    color: InkColors.cream,
-                    textStyle: DefaultTextStyle.of(context).style
-                        .copyWith(color: InkColors.ink),
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        minHeight: (bounds.maxHeight - heroHeight - 293).clamp(
-                          0,
-                          double.infinity,
-                        ),
-                      ),
-                      child: Padding(
-                        padding: EdgeInsets.fromLTRB(inset, 18, inset, 20),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            if (log.readFailed || log.writeFailed)
-                              SaveNotice(
-                                readError: log.readFailed,
-                                onRetry: log.retry,
-                              ),
-                            Wrap(
-                              alignment: WrapAlignment.spaceBetween,
-                              spacing: 8,
-                              runSpacing: 4,
-                              children: [
-                                const Caption('Выпуск дня'),
-                                Caption(
-                                  '$count из 3  ·  ${today.complete ? clock(today.seconds) : '≈ 5 мин'}',
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 10),
-                            Row(
-                              spacing: 4,
-                              children: [
-                                for (final track in Track.values)
-                                  Expanded(
-                                    child: ColoredBox(
-                                      color: track.index < count
-                                          ? InkColors.blue
-                                          : track.index == count
-                                          ? InkColors.orange
-                                          : const Color(0xFFD8D1BD),
-                                      child: const SizedBox(height: 5),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                            const SizedBox(height: 3),
-                            for (final track in Track.values)
-                              TrackLine(
-                                track: track,
-                                done: track.index < count,
-                                label: track == Track.logic && firstCase
-                                    ? 'Броня'
-                                    : track.title,
-                                onTap: track.index == count ? start : null,
-                              ),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: TextButton.icon(
-                                    onPressed: () => _open(
-                                      PracticePage(
-                                        log: log,
-                                        day: day,
-                                        armor: widget.armor,
-                                      ),
-                                    ),
-                                    style: TextButton.styleFrom(
-                                      foregroundColor: InkColors.blue,
-                                      alignment: Alignment.centerLeft,
-                                      padding: EdgeInsets.zero,
-                                    ),
-                                    icon: const Icon(
-                                      Icons.auto_stories_outlined,
-                                      size: 19,
-                                    ),
-                                    label: const Text(
-                                      'Свободный режим',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                TextButton(
-                                  onPressed: stats,
-                                  style: TextButton.styleFrom(
-                                    foregroundColor: InkColors.blue,
-                                    padding: EdgeInsets.zero,
-                                  ),
-                                  child: const Text(
-                                    'Прогресс',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
+                );
+              },
+            ),
+          ),
         ),
       );
     },
+  );
+}
+
+class _Header extends StatelessWidget {
+  const _Header({
+    required this.width,
+    required this.pointer,
+    required this.streak,
+    required this.stats,
+  });
+  final double width;
+  final ValueNotifier<Offset?> pointer;
+  final int streak;
+  final VoidCallback stats;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Wordmark(width: width * .28, gaze: pointer),
+      const SizedBox(width: 8),
+      Expanded(
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            const SoundSwitch(),
+            Flexible(
+              child: Semantics(
+                label: 'Мой прогресс',
+                child: TextButton(
+                  onPressed: () {
+                    JournalSound.leaf.play();
+                    stats();
+                  },
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                    padding: EdgeInsets.zero,
+                    foregroundColor: InkColors.cream,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.local_fire_department,
+                        color: InkColors.orange,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          pluralDays(streak),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 9),
+                      const Icon(
+                        Icons.equalizer,
+                        color: InkColors.cream,
+                        size: 22,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
+}
+
+class _SectionLink extends StatelessWidget {
+  const _SectionLink(this.label, this.open);
+  final String label;
+  final VoidCallback open;
+
+  @override
+  Widget build(BuildContext context) => TextButton(
+    onPressed: () {
+      JournalSound.leaf.play();
+      open();
+    },
+    style: TextButton.styleFrom(
+      foregroundColor: InkColors.blue,
+      padding: EdgeInsets.zero,
+      minimumSize: const Size(48, 48),
+      textStyle: const TextStyle(
+        fontFamily: 'Onest',
+        fontWeight: FontWeight.w700,
+        fontSize: 15,
+      ),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(child: Text(label)),
+        const SizedBox(width: 4),
+        const Icon(Icons.north_east, size: 17),
+      ],
+    ),
   );
 }

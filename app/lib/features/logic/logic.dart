@@ -8,6 +8,7 @@ import 'package:path_drawing/path_drawing.dart';
 import '../../design/exercise_sheet.dart';
 import '../../design/journal.dart';
 import '../../design/palette.dart';
+import '../../design/sound.dart';
 import '../../training/exercise.dart';
 
 part 'cases.dart';
@@ -43,7 +44,9 @@ class _LogicExerciseState extends State<LogicExercise> {
   }
 
   void _select(int index) {
-    if (!_checked && index != _choice) setState(() => _choice = index);
+    if (_checked || index == _choice) return;
+    JournalSound.press.play();
+    setState(() => _choice = index);
   }
 
   void _finish() {

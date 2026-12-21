@@ -1,0 +1,30 @@
+import 'package:material_ui/material_ui.dart';
+
+/// Shift the print, never the hit target. Keyboard focus receives the hover cue.
+Widget inkMovement(
+  BuildContext context,
+  Set<WidgetState> states,
+  Widget? child,
+) {
+  final down = states.contains(WidgetState.pressed);
+  final over =
+      states.contains(WidgetState.hovered) ||
+      states.contains(WidgetState.focused);
+  if (MediaQuery.disableAnimationsOf(context)) return child!;
+  return TweenAnimationBuilder<double>(
+    tween: Tween(
+      end: down
+          ? 1
+          : over
+          ? -1
+          : 0,
+    ),
+    duration: Duration(milliseconds: down ? 65 : 155),
+    curve: Curves.easeOutCubic,
+    builder: (_, amount, content) => Transform.translate(
+      offset: Offset(0, 2 * amount),
+      child: Transform.scale(scale: 1 - amount * .035, child: content),
+    ),
+    child: child,
+  );
+}

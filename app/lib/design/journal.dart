@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'palette.dart';
+import 'sound.dart';
 import 'wordmark.dart';
 
 class Caption extends StatelessWidget {
@@ -142,6 +143,40 @@ class IssueAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) => FilledButton(
     style: FilledButton.styleFrom(
+      foregroundBuilder: (context, states, child) {
+        final down = states.contains(WidgetState.pressed);
+        final active =
+            states.contains(WidgetState.hovered) ||
+            states.contains(WidgetState.focused);
+        final still = MediaQuery.disableAnimationsOf(context);
+        return TweenAnimationBuilder<double>(
+          tween: Tween(
+            end: still
+                ? 0
+                : down
+                ? -1
+                : active
+                ? 1
+                : 0,
+          ),
+          duration: Duration(milliseconds: down ? 75 : 170),
+          curve: Curves.easeOutCubic,
+          builder: (_, amount, label) => Transform.translate(
+            offset: Offset(0, amount < 0 ? -2 * amount : 0),
+            child: Row(
+              children: [
+                Expanded(child: label!),
+                const SizedBox(width: 8),
+                Transform.translate(
+                  offset: Offset(5 * amount, 0),
+                  child: const Icon(Icons.arrow_forward, size: 23),
+                ),
+              ],
+            ),
+          ),
+          child: child,
+        );
+      },
       backgroundColor: light ? InkColors.cream : InkColors.ink,
       foregroundColor: light ? InkColors.ink : InkColors.cream,
       disabledBackgroundColor: InkColors.ink.withValues(alpha: .42),
@@ -157,13 +192,12 @@ class IssueAction extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
     ),
-    onPressed: onPressed,
-    child: Row(
-      children: [
-        Expanded(child: Text(label)),
-        const SizedBox(width: 8),
-        const Icon(Icons.arrow_forward, size: 23),
-      ],
-    ),
+    onPressed: onPressed == null
+        ? null
+        : () {
+            JournalSound.leaf.play();
+            onPressed!();
+          },
+    child: Text(label),
   );
 }

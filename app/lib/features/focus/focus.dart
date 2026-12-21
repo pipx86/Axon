@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../design/exercise_sheet.dart';
 import '../../design/journal.dart';
 import '../../design/palette.dart';
+import '../../design/sound.dart';
 import '../../training/exercise.dart';
 import 'album.dart';
 import 'stamp_art.dart';
@@ -33,6 +34,7 @@ class _FocusExerciseState extends State<FocusExercise> {
 
   void _answer(int choice) {
     if (_view != _View.copy) return;
+    JournalSound.press.play();
     setState(() {
       _choice = choice;
       if (choice == _round.target) _correct++;

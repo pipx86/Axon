@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'app.dart';
+import 'design/sound.dart';
 import 'features/armor/armor.dart';
 import 'progress/progress_store.dart';
 import 'training/journal_log.dart';
@@ -18,6 +19,10 @@ Future<void> main() async {
   final store = LocalProgressStore();
   final controller = ArmorController(store);
   final log = JournalLog(store);
-  await Future.wait([controller.restore(), log.restore()]);
+  await Future.wait([
+    controller.restore(),
+    log.restore(),
+    JournalSound.restore(),
+  ]);
   runApp(AxonApp(armor: controller, log: log));
 }

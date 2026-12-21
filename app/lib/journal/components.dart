@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../design/journal.dart';
 import '../design/palette.dart';
+import '../design/sound.dart';
 import '../training/exercise.dart';
 
 class PageLine extends StatelessWidget {
@@ -40,97 +41,168 @@ class TrackLine extends StatelessWidget {
     required this.track,
     required this.label,
     required this.onTap,
-    this.done = false,
+    this.score,
     this.selected,
   });
 
   final Track track;
   final String label;
-  final bool done;
+  final ExerciseScore? score;
   final bool? selected;
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    button: onTap != null,
-    selected: selected,
-    child: InkWell(
-      onTap: onTap,
-      excludeFromSemantics: onTap == null,
+  Widget build(BuildContext context) {
+    final current = onTap != null && selected == null;
+    final color = current || selected == true ? InkColors.blue : InkColors.ink;
+    final result = score;
+    final large = MediaQuery.textScalerOf(context).scale(16) > 20;
+    return Semantics(
+      button: onTap != null,
+      selected: selected,
       child: DecoratedBox(
         decoration: const BoxDecoration(
-          border: Border(bottom: BorderSide(color: InkColors.ink)),
+          border: Border(bottom: BorderSide(color: Color(0x58131822))),
         ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12),
+        child: TextButton(
+          onPressed: onTap == null
+              ? null
+              : () {
+                  (current ? JournalSound.leaf : JournalSound.press).play();
+                  onTap!();
+                },
+          style: TextButton.styleFrom(
+            padding: const EdgeInsets.symmetric(vertical: 7),
+            shape: const RoundedRectangleBorder(side: BorderSide.none),
+            minimumSize: const Size.fromHeight(56),
+            foregroundColor: color,
+            disabledForegroundColor: color,
+            overlayColor: InkColors.blue,
+            textStyle: const TextStyle(fontFamily: 'Onest'),
+          ),
           child: Row(
             children: [
-              SizedBox(
-                width: 38,
-                child: done || selected == true
-                    ? Icon(
-                        Icons.check_circle,
-                        color: InkColors.blue,
-                        size: 25,
-                        semanticLabel: done ? 'Выполнено' : null,
-                      )
-                    : Text(
-                        '0${track.index + 1}',
+              if (!large) ...[
+                Text(
+                  '0${track.index + 1}',
+                  style: TextStyle(
+                    fontFamily: 'Oswald',
+                    height: 1,
+                    fontSize: 29,
+                    letterSpacing: -1.3,
+                    fontWeight: FontWeight.w700,
+                    color: color,
+                  ),
+                ),
+                const SizedBox(width: 16),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      track.label,
+                      style: TextStyle(
+                        fontFamily: 'IBM Plex Mono',
+                        fontWeight: FontWeight.w700,
+                        fontSize: 11,
+                        height: 1.2,
+                        letterSpacing: .45,
+                        color: color,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      label,
+                      style: TextStyle(
+                        fontFamily: 'Onest',
+                        color: color,
+                        fontSize: 17,
+                        height: 1.13,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -.4,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              if (result != null)
+                Semantics(
+                  label:
+                      'Выполнено, верно ${result.correct} из ${result.total}',
+                  excludeSemantics: true,
+                  child: CustomPaint(
+                    foregroundPainter: const _PencilRing(),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 6,
+                        horizontal: 12,
+                      ),
+                      child: Text(
+                        '${result.correct}/${result.total}',
                         style: const TextStyle(
-                          fontFamily: 'Oswald',
-                          fontSize: 24,
-                          height: 1.08,
-                          color: InkColors.blue,
+                          fontFamily: 'IBM Plex Mono',
+                          fontSize: 17,
+                          height: 1.1,
                           fontWeight: FontWeight.w700,
+                          color: InkColors.blue,
                         ),
                       ),
-              ),
-              Expanded(
-                child: Text(
-                  track.label,
-                  style: TextStyle(
-                    color: selected == null && onTap != null
-                        ? InkColors.blue
-                        : InkColors.ink,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -.6,
-                    fontSize: 19,
+                    ),
                   ),
+                )
+              else if (selected != null)
+                Icon(
+                  selected!
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_unchecked,
+                  color: color,
+                )
+              else if (current)
+                const Icon(
+                  Icons.arrow_forward,
+                  color: InkColors.blue,
+                  size: 27,
+                  semanticLabel: 'Текущий этап',
+                )
+              else
+                const Icon(
+                  Icons.lock_outline,
+                  color: InkColors.ink,
+                  size: 18,
+                  semanticLabel: 'После предыдущего этапа',
                 ),
-              ),
-              const SizedBox(width: 4),
-              Expanded(
-                child: Text(
-                  label,
-                  textAlign: TextAlign.end,
-                  style: const TextStyle(fontSize: 13, height: 1.1),
-                ),
-              ),
-              if (selected == null) ...[
-                const SizedBox(width: 8),
-                if (done)
-                  const SizedBox(width: 20)
-                else if (onTap == null)
-                  const Icon(
-                    Icons.lock_outline,
-                    color: InkColors.ink,
-                    size: 18,
-                    semanticLabel: 'После предыдущего этапа',
-                  )
-                else
-                  const Icon(
-                    Icons.arrow_forward,
-                    color: InkColors.blue,
-                    size: 20,
-                    semanticLabel: 'Текущий этап',
-                  ),
-              ],
             ],
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
+}
+
+class _PencilRing extends CustomPainter {
+  const _PencilRing();
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    final line = Path()
+      ..moveTo(w * .69, 0)
+      ..cubicTo(w * .20, -h * .03, -w * .16, h * .51, w * .13, h * .87)
+      ..cubicTo(w * .36, h * 1.16, w * 1.12, h * .83, w * .96, h * .24)
+      ..cubicTo(w * .88, -h * .08, w * .46, -h * .10, w * .21, h * .24);
+    canvas.drawPath(
+      line,
+      Paint()
+        ..color = InkColors.orange
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.8
+        ..strokeCap = StrokeCap.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_PencilRing oldDelegate) => false;
 }
 
 class SaveNotice extends StatelessWidget {

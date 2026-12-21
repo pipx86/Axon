@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../design/exercise_sheet.dart';
 import '../../design/journal.dart';
 import '../../design/palette.dart';
+import '../../design/sound.dart';
 import '../../training/exercise.dart';
 import 'artwork.dart';
 import 'scene.dart';
@@ -153,7 +154,11 @@ class _MemoryExerciseState extends State<MemoryExercise> {
               index: i,
               label: value,
               selected: value == _selected,
-              onSelect: () => setState(() => _selected = value),
+              onSelect: () {
+                if (_selected == value) return;
+                JournalSound.press.play();
+                setState(() => _selected = value);
+              },
             ),
           ],
         ],
