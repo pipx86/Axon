@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { request } from 'node:https';
 import { unstable_dev } from 'wrangler';
 
@@ -65,7 +66,7 @@ async function localPilot(secret, check, owner = '') {
       }
       if (method === 'HEAD' || expected === 304) assert.equal(size, 0, label);
       if (expected === 200 && method === 'GET') {
-        const local = await stat(path === '/' ? 'web/index.html' : `web${path}`);
+        const local = await stat(`web${path}${path.endsWith('/') ? 'index.html' : ''}`);
         assert.equal(size, local.size, label);
         assert.ok(size > 0 && result.etag, `${label}: нет данных или ETag`);
         if (path.endsWith('.wasm')) assert.match(result['content-type'], /^application\/wasm/, label);
@@ -77,6 +78,10 @@ async function localPilot(secret, check, owner = '') {
   }
 }
 
+if (existsSync('web/focus')) {
+  files.push('/focus/', '/focus/main.dart.js', '/focus/flutter_bootstrap.js',
+    '/focus/assets/assets/stamps.webp', '/focus/canvaskit/canvaskit.wasm');
+}
 const fonts = JSON.parse(await readFile('web/assets/FontManifest.json', 'utf8'));
 for (const family of fonts) {
   for (const font of family.fonts) files.push(`/assets/${font.asset}`);
@@ -130,6 +135,7 @@ await localPilot(invitation, async (asset, api) => {
   await join(password(), 'timed', 403);
   const quiet = await join(ticket.code, 'private');
   await asset('/', 200, quiet);
+  if (existsSync('web/focus')) await asset('/focus/', 200, quiet);
   await api('/read', 303, quiet, undefined, 'GET');
   const tag = `${ticket.id}:${crypto.randomUUID()}:`;
   const tick = (user, ms, status) => api('/visit', status, { ...user, 'x-axon-visit': tag + ms });

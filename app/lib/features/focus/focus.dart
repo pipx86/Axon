@@ -168,7 +168,7 @@ class _SheetOfStamps extends StatelessWidget {
                     children: [
                       for (var i = start; i < start + columns; i++)
                         Expanded(
-                          child: _StampTile(
+                          child: StampTile(
                             index: i,
                             stamp: copy ? round.copyAt(i) : round.original[i],
                             onPressed: copy ? () => onAnswer(i) : null,
@@ -185,8 +185,13 @@ class _SheetOfStamps extends StatelessWidget {
   }
 }
 
-class _StampTile extends StatelessWidget {
-  const _StampTile({required this.index, required this.stamp, this.onPressed});
+class StampTile extends StatelessWidget {
+  const StampTile({
+    super.key,
+    required this.index,
+    required this.stamp,
+    this.onPressed,
+  });
 
   final int index;
   final Stamp stamp;

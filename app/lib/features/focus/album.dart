@@ -95,26 +95,58 @@ List<AlbumRound> generateAlbum({required int seed, required int level}) {
   final subjects = Motif.values.toList()..shuffle(random);
   final positions = List.generate(count, (i) => i)..shuffle(random);
   final smallChanges = [false, level >= 2, level == 3]..shuffle(random);
-  return List.generate(rounds, (round) {
-    final target = positions[round];
-    final subject = subjects[round];
-    final others = Motif.values.where((m) => m != subject).toList()
-      ..shuffle(random);
-    final original = List.generate(
+  return List.generate(
+    rounds,
+    (round) => _printRound(
+      random,
       count,
-      (i) => (
-        motif: i == target ? subject : others.removeLast(),
-        large: random.nextBool(),
-        small: random.nextBool(),
-      ),
-      growable: false,
-    );
-    final stamp = original[target];
-    final small = smallChanges[round];
-    return AlbumRound._(original, target, (
-      motif: subject,
-      large: small ? stamp.large : !stamp.large,
-      small: small ? !stamp.small : stamp.small,
-    ));
+      positions[round],
+      subjects[round],
+      small: smallChanges[round],
+    ),
+    growable: false,
+  );
+}
+
+// The trial uses a fixed 2×2 sheet, independent of the daily difficulty.
+// Pick changes by their visible footprint, not just the plate's variant name.
+List<AlbumRound> generateTimedAlbum(int seed) {
+  final random = Random(seed);
+  final positions = [0, 1, 2, 3]..shuffle(random);
+  const changes = [
+    [(Motif.balloon, false), (Motif.saturn, false), (Motif.mill, false)],
+    [(Motif.yacht, true), (Motif.rocket, false), (Motif.lighthouse, false)],
+    [(Motif.train, true), (Motif.whale, true)],
+  ];
+  return List.generate(changes.length, (index) {
+    final pool = changes[index];
+    final (subject, small) = pool[random.nextInt(pool.length)];
+    return _printRound(random, 4, positions[index], subject, small: small);
   }, growable: false);
+}
+
+AlbumRound _printRound(
+  Random random,
+  int count,
+  int target,
+  Motif subject, {
+  required bool small,
+}) {
+  final others = Motif.values.where((m) => m != subject).toList()
+    ..shuffle(random);
+  final original = List.generate(
+    count,
+    (i) => (
+      motif: i == target ? subject : others.removeLast(),
+      large: random.nextBool(),
+      small: random.nextBool(),
+    ),
+    growable: false,
+  );
+  final stamp = original[target];
+  return AlbumRound._(original, target, (
+    motif: subject,
+    large: small ? stamp.large : !stamp.large,
+    small: small ? !stamp.small : stamp.small,
+  ));
 }

@@ -19,7 +19,11 @@ if errorlevel 1 pause
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--pilot', action='store_true', help='Собрать пакет для закрытого HTTPS-теста')
-    pilot = parser.parse_args().pilot
+    parser.add_argument('--focus', action='store_true', help='Добавить независимую пробу /focus/ в пилот')
+    args = parser.parse_args()
+    pilot = args.pilot
+    if args.focus and not pilot:
+        parser.error('--focus requires --pilot')
     version = json.loads((WEB / 'version.json').read_text(encoding='utf-8'))
     build = f'{version["version"]}+{version["build_number"]}'
     manifest = (ROOT / 'app' / 'pubspec.yaml').read_text(encoding='utf-8').splitlines()
@@ -38,51 +42,56 @@ def main():
         'canvaskit/chromium/canvaskit.js', 'canvaskit/chromium/canvaskit.wasm',
     ]
 
-    def require(name):
-        path = WEB / name
+    def require(folder, name):
+        path = folder / name
         if not path.is_file() or path.is_symlink() or not path.stat().st_size:
             raise SystemExit(f'Нет {name} или файл пуст. Собери Flutter Web с --no-web-resources-cdn.')
 
-    for name in files + required:
-        require(name)
-    fonts = json.loads((WEB / 'assets/FontManifest.json').read_text(encoding='utf-8'))
-    for family in fonts:
-        for font in family['fonts']:
-            require(f'assets/{font["asset"]}')
-    icons = json.loads((WEB / 'manifest.json').read_text(encoding='utf-8'))['icons']
-    for icon in icons:
-        require(icon['src'])
+    roots = [(WEB, 'web' if pilot else 'app/build/web')]
+    if args.focus:
+        roots.append((WEB.parent / 'focus', 'web/focus'))
+    for root, _ in roots:
+        for name in files + required:
+            require(root, name)
+        fonts = json.loads((root / 'assets/FontManifest.json').read_text(encoding='utf-8'))
+        for family in fonts:
+            for font in family['fonts']:
+                require(root, f'assets/{font["asset"]}')
+        icons = json.loads((root / 'manifest.json').read_text(encoding='utf-8'))['icons']
+        for icon in icons:
+            require(root, icon['src'])
+        base = '/focus/' if root != WEB else '/'
+        if f'<base href="{base}">' not in (root / 'index.html').read_text(encoding='utf-8'):
+            raise SystemExit(f'Проверь --base-href {base} для {root}')
 
-    kind = 'Pilot' if pilot else 'Web'
+    kind = 'Pilot-Focus' if args.focus else 'Pilot' if pilot else 'Web'
     target = ROOT / 'build' / f'Axon-{build}-{kind}.zip'
     target.parent.mkdir(exist_ok=True)
     with ZipFile(target, 'w', compression=ZIP_DEFLATED) as bundle:
         if pilot:
-            folder_name = 'web'
             for name in ('access.mjs', 'wrangler.jsonc', 'check.mjs', 'visits.mjs',
                          'entries.mjs', 'pages.css', 'owner.html', 'join.html'):
                 bundle.write(ROOT / 'tools' / 'pilot' / name, name)
             bundle.write(ROOT / 'tools' / 'pilot' / 'meter.js', 'web/meter.js')
         else:
-            folder_name = 'app/build/web'
             bundle.writestr('Axon.cmd', LAUNCH.replace('\n', '\r\n'))
             bundle.write(ROOT / 'tools' / 'preview.py', 'tools/preview.py')
-        for folder in ['assets', 'icons', 'canvaskit']:
-            for path in sorted((WEB / folder).rglob('*')):
-                relative = path.relative_to(WEB)
-                if any(part.startswith('.') for part in relative.parts):
-                    continue
-                if path.is_file() and not path.is_symlink() and path.suffix not in {'.symbols', '.map'}:
-                    files.append(relative.as_posix())
-        for name in files:
-            destination = f'{folder_name}/{name}'
-            if pilot and name == 'index.html':
-                # WebKit can request installation metadata without Basic Auth,
-                # even with use-credentials. The pilot runs in a normal tab.
-                html = (WEB / name).read_bytes()
-                bundle.writestr(destination, re.sub(rb'<link rel="manifest"[^>]*>', b'', html))
-            else:
-                bundle.write(WEB / name, destination)
+        for root, prefix in roots:
+            for folder in ['assets', 'icons', 'canvaskit']:
+                for path in sorted((root / folder).rglob('*')):
+                    relative = path.relative_to(root)
+                    if any(part.startswith('.') for part in relative.parts):
+                        continue
+                    if path.is_file() and not path.is_symlink() and path.suffix not in {'.symbols', '.map'}:
+                        bundle.write(path, f'{prefix}/{relative.as_posix()}')
+            for name in files:
+                destination = f'{prefix}/{name}'
+                if pilot and name == 'index.html':
+                    # WebKit can request installation metadata without Basic Auth.
+                    html = (root / name).read_bytes()
+                    bundle.writestr(destination, re.sub(rb'<link rel="manifest"[^>]*>', b'', html))
+                else:
+                    bundle.write(root / name, destination)
     print(target)
 
 

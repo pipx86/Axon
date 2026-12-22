@@ -61,8 +61,24 @@ class AxonApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cover = JournalHome(armor: armor, log: log);
-    return MaterialApp(
+    return JournalShell(
       title: 'Axon — Журнал на каждый день',
+      home: kIsWeb ? cover : Opening(child: cover),
+    );
+  }
+}
+
+// Every entry point needs the WebKit frame handoff, including standalone trials.
+class JournalShell extends StatelessWidget {
+  const JournalShell({super.key, required this.title, required this.home});
+
+  final String title;
+  final Widget home;
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: title,
       debugShowCheckedModeBanner: false,
       scrollBehavior: mobileWeb ? const _PhoneScroll() : null,
       navigatorObservers: [if (kIsWeb) _PagePresentation()],
@@ -91,8 +107,7 @@ class AxonApp extends StatelessWidget {
         ),
         scaffoldBackgroundColor: InkColors.blue,
       ),
-      // On the web the loading sheet already owns the entrance transition.
-      home: kIsWeb ? cover : Opening(child: cover),
+      home: home,
     );
   }
 }
