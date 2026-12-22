@@ -2,12 +2,13 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
-import { get } from 'node:https';
+import { request } from 'node:https';
 import { unstable_dev } from 'wrangler';
 
 const password = () => randomBytes(24).toString('hex');
 const login = value => `Basic ${Buffer.from(`axon:${value}`).toString('base64')}`;
 const invitation = password();
+const ownerKey = password();
 const auth = { authorization: login(invitation) };
 const key = 'if-none-match';
 const files = [
@@ -16,23 +17,36 @@ const files = [
   '/assets/assets/stamps.webp', '/assets/assets/post.webp', '/assets/assets/sounds/leaf.wav',
 ];
 
-async function localPilot(secret, check) {
+async function localPilot(secret, check, owner = '') {
   const worker = await unstable_dev('access.mjs', {
     config: 'wrangler.jsonc', local: true, localProtocol: 'https', ip: '127.0.0.1',
     port: 0, inspectorPort: 0, persist: false, logLevel: 'error', envFiles: [],
-    vars: { PILOT_PASSWORD: secret },
+    vars: { PILOT_PASSWORD: secret, PILOT_OWNER: owner },
     experimental: { disableExperimentalWarning: true, watch: false, disableDevRegistry: true },
   });
+  const origin = `https://127.0.0.1:${worker.port}`;
+  // Only this loopback server uses Wrangler's self-signed development cert.
+  // No redirects, no public host, and no global TLS settings.
+  function send(path, headers, method, body) {
+    return new Promise((resolve, reject) => {
+      request({
+        host: '127.0.0.1', port: worker.port, path, headers, method,
+        rejectUnauthorized: false, signal: AbortSignal.timeout(10000),
+      }, resolve).on('error', reject).end(body);
+    });
+  }
+  async function api(path, status, headers = {}, body, method = 'POST') {
+    const response = await send(path, { origin, ...headers }, method, body);
+    let text = '';
+    response.setEncoding('utf8');
+    for await (const chunk of response) text += chunk;
+    assert.equal(response.statusCode, status, `${path}: ${response.statusCode} вместо ${status}`);
+    assert.match(response.headers['cache-control'], /private, no-store/);
+    return { text, ...response.headers };
+  }
   try {
     await check(async (path, expected, headers = {}, method = 'GET') => {
-      // Only this loopback server uses Wrangler's self-signed development cert.
-      // No redirects, no public host, and no global TLS settings.
-      const response = await new Promise((resolve, reject) => {
-        get({
-          host: '127.0.0.1', port: worker.port, path, headers, method,
-          rejectUnauthorized: false, signal: AbortSignal.timeout(10000),
-        }, resolve).on('error', reject);
-      });
+      const response = await send(path, headers, method);
       let size = 0;
       for await (const chunk of response) size += chunk.length;
       const label = `${method} ${path}`;
@@ -57,7 +71,7 @@ async function localPilot(secret, check) {
         if (path.endsWith('.wasm')) assert.match(result['content-type'], /^application\/wasm/, label);
       }
       return result.etag;
-    });
+    }, api);
   } finally {
     await worker.stop();
   }
@@ -86,7 +100,66 @@ await localPilot(invitation, async request => {
   await request('/missing-file.js', 404, auth);
   console.log(`Проверены вход, повторная загрузка и смена версии: ${files.length} ресурсов.`);
 });
-await localPilot('', async request => {
+await localPilot('', async (request, api) => {
   for (const [path, tag] of tags) await request(path, 403, { ...auth, [key]: tag });
+  await api('/owner/list', 403, { authorization: `Bearer ${ownerKey}` });
   console.log('После отзыва пароля доступ закрыт, включая запросы с прежним ETag.');
-});
+}, ownerKey);
+
+await localPilot(invitation, async (asset, api) => {
+  const owner = { authorization: `Bearer ${ownerKey}` };
+  const action = async name => JSON.parse((await api(`/owner/${name}`, 200, owner)).text);
+  const join = async (code, mode, status = 303) => {
+    const result = await api('/join', status, { 'content-type': 'application/x-www-form-urlencoded' },
+      new URLSearchParams({ mode, code }).toString());
+    if (status !== 303) return;
+    assert.equal(result.location, mode === 'timed' ? '/read' : '/');
+    const [set] = result['set-cookie'];
+    assert.match(set, /^__Host-axon=.*; Secure; HttpOnly; SameSite=Lax; Path=\//);
+    return { cookie: set.split(';')[0] };
+  };
+  await asset('/', 401);
+  await asset('/', 200, auth);
+  await asset('/meter.js', 401);
+  await api('/owner/list', 403, auth);
+  await api('/owner/issue', 403, { ...owner, origin: 'https://other.invalid' });
+  assert.deepEqual(await action('list'), { guests: [], visits: [] });
+  const { ticket } = await action('issue');
+  const second = (await action('issue')).ticket;
+  assert.notEqual(ticket.code, second.code);
+  await join(password(), 'timed', 403);
+  const quiet = await join(ticket.code, 'private');
+  await asset('/', 200, quiet);
+  await api('/read', 303, quiet, undefined, 'GET');
+  const tag = `${ticket.id}:${crypto.randomUUID()}:`;
+  const tick = (user, ms, status) => api('/visit', status, { ...user, 'x-axon-visit': tag + ms });
+  await tick(quiet, 0, 403);
+  await tick(auth, 0, 403);
+  const timed = await join(ticket.code, 'timed');
+  await api('/owner/list', 403, timed);
+  await tick(await join(second.code, 'timed'), 0, 403);
+  const edition = await api('/read', 200, timed, undefined, 'GET');
+  assert.match(edition.text, /src="\/meter\.js"/);
+  await asset('/main.dart.js', 200, timed);
+  await asset('/meter.js', 200, timed);
+  assert.deepEqual((await action('list')).visits, []);
+  await tick(timed, 0, 204);
+  await tick(timed, -1, 403);
+  await tick(timed, 3600000, 204);
+  const before = (await action('list')).visits;
+  assert.equal(before.length, 1);
+  assert.equal(before[0].guest, ticket.id);
+  assert.ok(before[0].ms >= 0 && before[0].ms < 3600000);
+  await tick(timed, 0, 204);
+  const report = await action('list');
+  assert.deepEqual(report.visits, before);
+  assert.deepEqual(Object.keys(report.guests[0]).sort(), ['expires','id']);
+  assert.deepEqual(Object.keys(report.visits[0]).sort(), ['guest','ms','started']);
+  const after = await action(`remove/${ticket.id}`);
+  assert.deepEqual(after.visits, []);
+  assert.equal(after.guests.length, 1);
+  await tick(timed, 0, 403);
+  await join(ticket.code, 'private', 403);
+  await asset('/main.dart.js', 401, { ...timed, [key]: tags.get('/main.dart.js') });
+  console.log('Проверены личный и обычный вход, согласие, доступ владельца, время, отзыв и удаление.');
+}, ownerKey);

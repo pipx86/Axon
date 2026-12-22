@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#193ed3">
+  <link rel="icon" href="data:,">
+  <title>Axon — личное приглашение</title>
+  <meta property="og:title" content="Axon — журнал, в который играют">
+  <meta property="og:description" content="Найди подмену на марке, запомни детали на перроне и реши, куда поставить броню. Три задания с разбором за пять минут.">
+  <meta property="og:image" content="https://go.axon-journal.workers.dev/cover.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <style>/*STYLE*/</style>
+</head>
+<body class="reader">
+  <header><strong>axon</strong><span>Закрытый тест</span></header>
+  <main>
+    <h1>Личный вход</h1>
+    <p>Открой эту ссылку в Safari или Chrome. Для продолжения используй тот же браузер.</p>
+    <form method="post" action="/join">
+      <p class="error" role="alert"><!--ERROR--></p>
+      <!--IDENTITY-->
+      <p class="rule"><b>Поделиться временем?</b></p>
+      <p>Автор Axon увидит номер приглашения, когда ты открыл журнал и сколько он был на экране. Не ответы, имя или прогресс.</p>
+      <p class="note">Записи хранятся на Cloudflare до 30 дней. Удалить их раньше можно через автора. Выбор действует и при обновлении выпуска. Чтобы изменить его, вернись по этой ссылке.</p>
+      <button name="mode" value="timed">Открыть с учётом времени</button>
+      <button name="mode" value="private" class="alt">Открыть без учёта</button>
+      <small>Задания одинаковые. Браузер запомнит код доступа на срок приглашения.</small>
+    </form>
+  </main>
+</body>
+</html>

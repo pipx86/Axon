@@ -1,4 +1,6 @@
-// The pilot has one shared invitation, not individual user accounts.
+import { entry, matches, personal, timedEdition } from './entries.mjs';
+export { Visits } from './visits.mjs';
+
 const encoder = new TextEncoder();
 
 export default {
@@ -8,8 +10,16 @@ export default {
       'Referrer-Policy': 'no-referrer',
       'X-Robots-Tag': 'noindex, nofollow',
     });
-    if (new URL(request.url).protocol !== 'https:' || !env.PILOT_PASSWORD) {
+    const url = new URL(request.url);
+    if (url.protocol !== 'https:' || !env.PILOT_PASSWORD) {
       return new Response(null, { status: 403, headers });
+    }
+    const enabled = env.PILOT_OWNER?.length >= 32 && env.PILOT_OWNER !== env.PILOT_PASSWORD;
+    if (enabled && /^\/(?:owner(?:\/.*)?|join|visit)$/.test(url.pathname)) {
+      return entry(request, env, url, headers);
+    }
+    if (enabled && url.pathname === '/read' && request.method === 'GET') {
+      return timedEdition(request, env, headers);
     }
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       headers.set('Allow', 'GET, HEAD');
@@ -17,9 +27,9 @@ export default {
     }
 
     const credentials = encoder.encode(`axon:${env.PILOT_PASSWORD}`);
-    const expected = encoder.encode(`Basic ${btoa(String.fromCharCode(...credentials))}`);
-    const actual = encoder.encode(request.headers.get('Authorization') ?? '');
-    if (actual.length !== expected.length || !crypto.subtle.timingSafeEqual(actual, expected)) {
+    const expected = `Basic ${btoa(String.fromCharCode(...credentials))}`;
+    if (!matches(request.headers.get('Authorization'), expected) &&
+        !(enabled && await personal(request, env))) {
       headers.set('WWW-Authenticate', 'Basic realm="Axon", charset="UTF-8"');
       return new Response(null, { status: 401, headers });
     }

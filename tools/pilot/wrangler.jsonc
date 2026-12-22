@@ -5,6 +5,15 @@
   "workers_dev": true,
   "preview_urls": false,
   "observability": { "enabled": false },
+  "rules": [
+    { "type": "Text", "globs": ["**/*.html", "**/*.css"], "fallthrough": true }
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "VISITS", "class_name": "Visits" }]
+  },
+  "migrations": [
+    { "tag": "visits-v1", "new_sqlite_classes": ["Visits"] }
+  ],
   "assets": {
     "directory": "./web",
     "binding": "ASSETS",

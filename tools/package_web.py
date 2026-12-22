@@ -59,8 +59,10 @@ def main():
     with ZipFile(target, 'w', compression=ZIP_DEFLATED) as bundle:
         if pilot:
             folder_name = 'web'
-            for name in ('access.mjs', 'wrangler.jsonc', 'check.mjs'):
+            for name in ('access.mjs', 'wrangler.jsonc', 'check.mjs', 'visits.mjs',
+                         'entries.mjs', 'pages.css', 'owner.html', 'join.html'):
                 bundle.write(ROOT / 'tools' / 'pilot' / name, name)
+            bundle.write(ROOT / 'tools' / 'pilot' / 'meter.js', 'web/meter.js')
         else:
             folder_name = 'app/build/web'
             bundle.writestr('Axon.cmd', LAUNCH.replace('\n', '\r\n'))

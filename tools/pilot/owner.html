@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#193ed3">
+  <link rel="icon" href="data:,">
+  <title>Axon — посещения</title>
+  <style>/*STYLE*/</style>
+</head>
+<body>
+  <header><strong>axon</strong><span>Редакция / Закрытый тест</span></header>
+  <main>
+    <h1>Посещения</h1>
+    <p id="error" role="alert" class="error"></p>
+    <form id="signin" method="post" action="/owner">
+      <label for="secret">Ключ владельца</label>
+      <input type="password" id="secret" required autocomplete="current-password" maxlength="128">
+      <button>Открыть журнал посещений</button>
+      <small>Это не пароль от выпуска. Не пересылай ключ участникам. Сеанс закроется через 15 минут.</small>
+    </form>
+    <section id="panel" hidden>
+      <p id="total" aria-live="polite"></p>
+      <div class="actions">
+        <button id="issue">Создать приглашение</button>
+        <button id="refresh" class="alt">Обновить</button>
+        <button id="exit" class="alt">Выйти</button>
+      </div>
+      <section id="ticket" hidden>
+        <h2 id="who"></h2>
+        <p>Отправь ссылку, затем отдельным сообщением личный код. Он показывается только сейчас. Номер и имя друга сопоставь в своих заметках.</p>
+        <label for="address">Ссылка для Telegram</label><input id="address" readonly>
+        <label for="code">Личный код</label><input id="code" readonly autocomplete="off">
+        <div class="actions">
+          <button data-copy="address">Копировать ссылку</button>
+          <button data-copy="code">Копировать код</button>
+          <button id="done" class="alt">Скрыть код</button>
+        </div>
+        <small id="copied" role="status"></small>
+      </section>
+      <p class="rule"><b>По приглашениям</b> · <small id="zone"></small></p>
+      <div id="roster"></div>
+      <p class="note rule">Нажми на номер, чтобы увидеть каждый визит. Считаем время видимой вкладки с момента загрузки журнала, не внимание человека. Обновление страницы или возврат после 30 минут в фоне — новый визит. Длительность обновляется примерно раз в 15 секунд и при сворачивании; при потере сети часть времени может не попасть в отчёт.</p>
+      <p class="note">Общий вход и режим без учёта здесь не видны. Отсутствие записей не значит, что человек не заходил. Приглашение и его история удаляются через 30 дней после выдачи.</p>
+    </section>
+  </main>
+  <script>
+    const el = id => document.getElementById(id);
+    const date = new Intl.DateTimeFormat('ru-RU', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit'});
+    const number = id => `№ ${String(id).padStart(2, '0')}`;
+    function duration(ms) {
+      if (ms === 0) return 'Нет замера';
+      if (ms < 1000) return '< 1 с';
+      const s = Math.floor(ms / 1000);
+      return (s >= 3600 ? `${Math.floor(s/3600)} ч ` : '') + (s >= 60 ? `${Math.floor(s/60)%60} мин ` : '') + `${s%60} с`;
+    }
+    let key = '', timeout, pending;
+    function hideTicket() {
+      el('ticket').hidden = true;
+      el('code').value = el('copied').textContent = '';
+      el('issue').disabled = false;
+    }
+    function logout() {
+      key = el('secret').value = el('total').textContent = el('error').textContent = '';
+      clearTimeout(timeout);
+      pending?.abort();
+      el('roster').replaceChildren();
+      hideTicket();
+      el('panel').hidden = true;
+      el('signin').hidden = false;
+    }
+    function show({guests,visits}) {
+      const expanded = new Set([...document.querySelectorAll('details[open]')].map(d => d.id));
+      const byGuest = new Map(guests.map(g => [g.id, []]));
+      for (const visit of visits) byGuest.get(visit.guest).push(visit);
+      el('total').textContent = `Приглашений: ${guests.length} · С визитами: ${new Set(visits.map(v=>v.guest)).size} · Визитов: ${visits.length}`;
+      el('zone').textContent = `Время: ${date.resolvedOptions().timeZone}`;
+      el('roster').replaceChildren();
+      if (!guests.length) el('roster').textContent = 'Пока нет личных приглашений.';
+      for (const {id, expires} of guests) {
+        const rows = byGuest.get(id);
+        const item = document.createElement('details');
+        item.id = `guest${id}`;
+        item.open = expanded.has(item.id);
+        const summary = document.createElement('summary');
+        const info = document.createElement('span');
+        const count = document.createElement('small');
+        count.textContent = `Визитов: ${rows.length}`;
+        info.append(rows.length ? date.format(rows[0].started) : 'Нет записей', count);
+        const name = document.createElement('b');
+        name.textContent = number(id);
+        const time = document.createElement('span');
+        time.textContent = rows.length ? duration(rows.reduce((sum,r) => sum + r.ms, 0)) : '—';
+        summary.append(name, info, time);
+        item.append(summary);
+        if (rows.length) {
+          const table = document.createElement('table');
+          table.innerHTML = '<thead><tr><th>Вход</th><th>На экране</th></tr></thead>';
+          const body = table.createTBody();
+          for (const visit of rows) {
+            const row = body.insertRow();
+            row.insertCell().textContent = date.format(visit.started);
+            row.insertCell().textContent = duration(visit.ms);
+          }
+          item.append(table);
+        }
+        const actions = document.createElement('div');
+        actions.className = 'actions';
+        const remove = document.createElement('button');
+        remove.className = 'alt';
+        remove.textContent = 'Отозвать и удалить';
+        remove.onclick = () => {
+          if (confirm(`Закрыть доступ по коду ${number(id)} и безвозвратно удалить его посещения?`)) run(`remove/${id}`);
+        };
+        actions.append(`До ${date.format(expires)}`, remove);
+        item.append(actions);
+        el('roster').append(item);
+      }
+    }
+    async function run(action) {
+      if (pending) return;
+      pending = new AbortController();
+      el('error').textContent = '';
+      try {
+        const res = await fetch('/owner/' + action, {
+          method:'POST', headers:{authorization:`Bearer ${key}`}, mode:'same-origin',
+          cache:'no-store', signal:pending.signal, redirect:'error',
+        });
+        if (res.status === 403) {
+          logout();
+          el('error').textContent = 'Проверь ключ владельца.';
+          return;
+        }
+        if (!res.ok) throw new Error('request');
+        const data = await res.json();
+        if (!key) return;
+        if (el('panel').hidden) timeout = setTimeout(logout, 15*60*1000);
+        el('panel').hidden = false;
+        el('signin').hidden = true;
+        if (data.ticket) {
+          el('who').textContent = `Приглашение ${number(data.ticket.id)}`;
+          el('address').value = location.origin + '/join';
+          el('code').value = data.ticket.code;
+          el('ticket').hidden = false;
+          el('issue').disabled = true;
+        }
+        if (action.startsWith('remove/')) hideTicket();
+        show(data);
+      } catch (error) {
+        if (error.name !== 'AbortError') el('error').textContent = 'Нет ответа от сервера. Обнови список перед повторным действием.';
+      } finally { pending = undefined; }
+    }
+    el('signin').onsubmit = e => {
+      e.preventDefault();
+      if (pending) return;
+      key = el('secret').value.trim();
+      el('secret').value = '';
+      run('list');
+    };
+    el('issue').onclick = () => run('issue');
+    el('refresh').onclick = () => run('list');
+    el('exit').onclick = logout;
+    el('done').onclick = hideTicket;
+    window.addEventListener('pagehide', logout);
+    for (const button of document.querySelectorAll('[data-copy]')) {
+      button.onclick = async () => {
+        const field = el(button.dataset.copy);
+        try {
+          await navigator.clipboard.writeText(field.value);
+          el('copied').textContent = field.id === 'code' ? 'Код скопирован.' : 'Ссылка скопирована.';
+        } catch {
+          field.select();
+          el('copied').textContent = 'Скопируй выделенный текст вручную.';
+        }
+      };
+    }
+  </script>
+</body>
+</html>
