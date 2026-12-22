@@ -5,7 +5,9 @@ import 'package:axon/features/focus/album.dart';
 import 'package:axon/features/focus/focus.dart';
 import 'package:axon/features/memory/scene.dart';
 import 'package:axon/journal/about.dart';
+import 'package:axon/journal/collection.dart';
 import 'package:axon/journal/practice.dart';
+import 'package:axon/journal/results.dart';
 import 'package:axon/progress/progress_store.dart';
 import 'package:axon/training/exercise.dart';
 import 'package:axon/training/journal_log.dart';
@@ -150,6 +152,17 @@ void main() {
       expect(find.text('6/7'), findsOneWidget);
       expect(find.text('86%'), findsOneWidget);
       expect(log.edition(day).attempts.last.score.correct, 0);
+      await click('Открыть альбом');
+      expect(find.text('ВСЕГО: 1'), findsOneWidget);
+      await press(tester, find.bySemanticsLabel(RegExp(r'^Марка 1\.')));
+      expect(
+        find.text(log.edition(day).attempts.last.score.insight),
+        findsOneWidget,
+      );
+      await click('К альбому');
+      await press(tester, find.byTooltip('Назад'));
+      await click('Открыть альбом');
+      expect(find.text('ВСЕГО: 1'), findsOneWidget);
       expect(log.streak(day), 1);
       expect(storage.completed, isTrue);
       final restored = JournalLog(storage);
@@ -242,6 +255,91 @@ void main() {
     1,
     ExerciseScore(correct: 0, total: 1, insight: 'Личная заметка'),
     45,
+  );
+
+  test(
+    'Earn one original per completed issue, including zero scores and gaps',
+    () async {
+      final disk = _Local();
+      final log = JournalLog(disk);
+      log.record(90, Track.focus, attempt);
+      log.record(90, Track.memory, attempt);
+      expect(collectSheet(log.completedThrough(90), 0), isEmpty);
+      for (var i = 0; i < 10; i++) {
+        final day = 100 + 2 * i;
+        for (final track in Track.values) {
+          log.record(day, track, attempt);
+        }
+        log.record(day, Track.logic, attempt);
+      }
+      await log.saved;
+      final first = collectSheet(log.completedThrough(108), 0);
+      final saved = disk.saved;
+      final restored = JournalLog(disk);
+      await restored.restore();
+      final history = restored.completedThrough(120);
+      final sheet = collectSheet(history, 0);
+      expect(sheet.map((mark) => mark.stamp.motif).toSet(), hasLength(9));
+      expect(
+        sheet.take(5).map((mark) => mark.stamp),
+        first.map((mark) => mark.stamp),
+      );
+      final next = collectSheet(history, 1);
+      expect(next.single.issue.day, 118);
+      for (final (i, mark) in [...sheet, ...next].indexed) {
+        expect(mark.issue.day, 100 + 2 * i);
+        final originals = generateTimedAlbum(mark.issue.day)
+            .expand((round) => round.original);
+        expect(originals, contains(mark.stamp));
+      }
+      expect(disk.saved, saved);
+    },
+  );
+
+  testWidgets(
+    'Older results highlight their own leaf; paging and backs retain the right insight',
+    (tester) async {
+      phone(tester);
+      tester.view.physicalSize = const Size(320, 568);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.65;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final disk = _Local();
+      final log = JournalLog(disk);
+      for (var day = 18000; day < 18010; day++) {
+        for (final track in Track.values) {
+          log.record(
+            day,
+            track,
+            Attempt(
+              1,
+              ExerciseScore(correct: 0, total: 1, insight: 'Заметка $day'),
+              1,
+            ),
+          );
+        }
+      }
+      await log.saved;
+      await tester.pumpWidget(
+        MaterialApp(home: ResultsPage(log: log, day: 18001)),
+      );
+      await tester.pumpAndSettle();
+      final open = find.text('Открыть альбом');
+      await tester.scrollUntilVisible(open, 250);
+      await press(tester, open);
+      expect(find.text('ЛИСТ 01'), findsOneWidget);
+      expect(find.text('ВСЕГО: 10'), findsOneWidget);
+      await press(tester, find.bySemanticsLabel(RegExp(r'^Марка 2\.')));
+      expect(find.text('Заметка 18001'), findsOneWidget);
+      await press(tester, find.byTooltip('Назад'));
+      await press(tester, find.byTooltip('Следующий лист'));
+      expect(find.text('ЛИСТ 02'), findsOneWidget);
+      expect(find.text('1 ИЗ 9'), findsOneWidget);
+      await press(tester, find.bySemanticsLabel(RegExp(r'^Марка 1\.')));
+      expect(find.text('Заметка 18009'), findsOneWidget);
+      await press(tester, find.text('К альбому'));
+      await press(tester, find.byTooltip('Предыдущий лист'));
+      expect(find.text('9 ИЗ 9'), findsOneWidget);
+    },
   );
 
   testWidgets(
@@ -479,6 +577,8 @@ void main() {
       expect(find.text('Посмотреть итоги'), findsOneWidget);
       await log.saved;
       expect(disk.saved, original);
+      await press(tester, find.text('Альбом'));
+      expect(find.text('ВСЕГО: 1'), findsOneWidget);
       expect(log.streak(day), 1);
       await tester.pumpWidget(const SizedBox());
     },
@@ -646,6 +746,10 @@ void main() {
       expect(reloadedArmor.value.progress, Progress.fresh);
       expect(find.text('Начать занятие'), findsOneWidget);
       expect(find.text('Куда поставить броню?'), findsOneWidget);
+      await press(tester, find.text('Прогресс'));
+      await press(tester, find.text('Альбом марок'));
+      expect(find.text('ВСЕГО: 0'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp(r'^Марка \d+\.')), findsNothing);
       await tester.pumpWidget(const SizedBox());
     },
   );

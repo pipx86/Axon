@@ -1,0 +1,577 @@
+import 'dart:math' as math;
+
+import 'package:material_ui/material_ui.dart';
+
+import '../design/journal.dart';
+import '../design/palette.dart';
+import '../design/paper.dart';
+import '../design/sound.dart';
+import '../features/focus/album.dart';
+import '../features/focus/stamp_art.dart';
+import '../training/journal_log.dart';
+import 'components.dart';
+import 'cover_art.dart';
+import 'format.dart';
+
+const _capacity = 9;
+String _number(int n) => n.toString().padLeft(2, '0');
+String _date(int day) {
+  final date = dateOf(day);
+  return '${calendarDate(date)} ${date.year}';
+}
+
+typedef Keepsake = ({Edition issue, Stamp stamp, int slot});
+
+// History is newest first. Bind from the oldest edge so later completions
+// never move a stamp. Each issue has 12 distinct originals; a leaf has 9 slots.
+List<Keepsake> collectSheet(List<Edition> history, int sheet) {
+  final start = history.length - 1 - sheet * _capacity;
+  final used = <Motif>{};
+  return List.generate(math.min(_capacity, start + 1), (slot) {
+    final issue = history[start - slot];
+    final stamp = generateTimedAlbum(issue.day)
+        .expand((round) => round.original)
+        .firstWhere((s) => used.add(s.motif));
+    return (issue: issue, stamp: stamp, slot: slot);
+  }, growable: false);
+}
+
+class AlbumLink extends StatelessWidget {
+  const AlbumLink({super.key, required this.history, this.highlight});
+
+  final List<Edition> history;
+  final int? highlight;
+
+  @override
+  Widget build(BuildContext context) {
+    final index = highlight ?? history.length - 1;
+    final sheet = index ~/ _capacity;
+    final mark = history.isEmpty
+        ? null
+        : collectSheet(history, sheet)[index % _capacity];
+    return Material(
+      color: InkColors.blue,
+      child: InkWell(
+        onTap: () {
+          JournalSound.leaf.play();
+          Navigator.push(
+            context,
+            MaterialPageRoute<void>(
+              builder: (_) =>
+                  StampAlbum(history: history, highlight: highlight),
+            ),
+          );
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+          child: Row(
+            children: [
+              if (mark == null)
+                const _Letter(width: 76)
+              else
+                _Print(mark, side: 76, angle: -.12),
+              const SizedBox(width: 12),
+              Expanded(
+                child: DefaultTextStyle(
+                  style: const TextStyle(
+                    fontFamily: 'Onest',
+                    color: InkColors.cream,
+                    height: 1.18,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Caption(
+                        highlight == null
+                            ? 'Собрано: ${history.length}'
+                            : 'Марка выпуска',
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        highlight == null
+                            ? 'Альбом марок'
+                            : mark!.stamp.motif.title,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 20,
+                          letterSpacing: -.55,
+                        ),
+                      ),
+                      if (highlight != null) ...[
+                        const SizedBox(height: 5),
+                        const Text(
+                          'Открыть альбом',
+                          style: TextStyle(fontSize: 14),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              const Icon(Icons.arrow_forward, color: InkColors.cream),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class StampAlbum extends StatefulWidget {
+  const StampAlbum({super.key, required this.history, this.highlight});
+
+  final List<Edition> history;
+  final int? highlight;
+
+  @override
+  State<StampAlbum> createState() => _StampAlbumState();
+}
+
+class _StampAlbumState extends State<StampAlbum> {
+  late final _last = math.max(0, widget.history.length - 1) ~/ _capacity;
+  late int _page = widget.highlight == null
+      ? _last
+      : widget.highlight! ~/ _capacity;
+  late List<Keepsake> _marks = collectSheet(widget.history, _page);
+
+  void _turn(int page) {
+    JournalSound.leaf.play();
+    setState(() {
+      _page = page;
+      _marks = collectSheet(widget.history, page);
+    });
+  }
+
+  void _inspect(Keepsake mark) {
+    JournalSound.leaf.play();
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(builder: (_) => _Postcard(mark)),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final large = MediaQuery.textScalerOf(context).scale(16) > 20;
+    return Paper(
+      background: InkColors.cream,
+      child: ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          ColoredBox(
+            color: InkColors.blue,
+            child: DefaultTextStyle.merge(
+              style: const TextStyle(color: InkColors.cream),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 7, 20, 14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        PageLine(
+                          'Коллекция',
+                          trailing: Caption('Всего: ${widget.history.length}'),
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Headline('Альбом\nмарок', large ? 36 : 46),
+                            ),
+                            if (!large) const _Letter(width: 126),
+                          ],
+                        ),
+                        const SizedBox(height: 13),
+                        Text(
+                          widget.history.isEmpty
+                              ? 'Заверши три задания дня и получи первую марку. Ошибаться можно.'
+                              : 'У каждой марки на обороте — мысль дня. Нажми на марку, чтобы прочитать.',
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Perforation(),
+                ],
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 5, 16, 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    if (_last > 0)
+                      IconButton(
+                        tooltip: 'Предыдущий лист',
+                        color: InkColors.blue,
+                        icon: const Icon(Icons.arrow_back),
+                        onPressed: _page == 0 ? null : () => _turn(_page - 1),
+                      ),
+                    Expanded(
+                      child: Semantics(
+                        liveRegion: true,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 5,
+                            vertical: 14,
+                          ),
+                          child: Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            spacing: 8,
+                            runSpacing: 4,
+                            children: [
+                              Caption('Лист ${_number(_page + 1)}'),
+                              Caption('${_marks.length} из $_capacity'),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (_last > 0)
+                      IconButton(
+                        tooltip: 'Следующий лист',
+                        color: InkColors.blue,
+                        icon: const Icon(Icons.arrow_forward),
+                        onPressed: _page == _last
+                            ? null
+                            : () => _turn(_page + 1),
+                      ),
+                  ],
+                ),
+                const Divider(height: 2, thickness: 1.5, color: InkColors.ink),
+                const SizedBox(height: 13),
+                GridView.builder(
+                  padding: EdgeInsets.zero,
+                  primary: false,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 3,
+                    crossAxisSpacing: 8,
+                    mainAxisSpacing: 13,
+                  ),
+                  itemCount: _capacity,
+                  itemBuilder: (_, i) => i < _marks.length
+                      ? _MountedStamp(
+                          _marks[i],
+                          onTap: _inspect,
+                          highlight: _page * _capacity + i == widget.highlight,
+                        )
+                      : _Vacancy(i + 1),
+                ),
+                const SizedBox(height: 16),
+                const Divider(height: 2, thickness: 1, color: InkColors.ink),
+                const SizedBox(height: 12),
+                Text(
+                  _page < _last
+                      ? 'Лист собран. Остальные марки — на следующих листах.'
+                      : _marks.length == _capacity
+                      ? 'Лист собран. Следующий выпуск начнёт новый лист.'
+                      : 'Один выпуск — одна марка. Пропуски не отнимают собранное. Свободный режим не пополняет альбом.',
+                  style: const TextStyle(fontSize: 14),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MountedStamp extends StatelessWidget {
+  const _MountedStamp(
+    this.mark, {
+    required this.onTap,
+    required this.highlight,
+  });
+  final Keepsake mark;
+  final ValueChanged<Keepsake> onTap;
+  final bool highlight;
+
+  @override
+  Widget build(BuildContext context) {
+    void open() => onTap(mark);
+    return Semantics(
+      button: true,
+      excludeSemantics: true,
+      onTap: open,
+      label:
+          'Марка ${mark.slot + 1}. ${mark.stamp.motif.title}. ${_date(mark.issue.day)}',
+      child: TextButton(
+        style: TextButton.styleFrom(
+          padding: EdgeInsets.zero,
+          shape: const RoundedRectangleBorder(),
+          backgroundColor: highlight ? InkColors.orange : null,
+        ),
+        onPressed: open,
+        child: FractionallySizedBox(
+          widthFactor: .96,
+          heightFactor: .96,
+          child: _Print(
+            mark,
+            side: double.infinity,
+            angle: mark.slot.isEven ? -.04 : .035,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Vacancy extends StatelessWidget {
+  const _Vacancy(this.number);
+  final int number;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Padding(
+      padding: const EdgeInsets.all(5),
+      child: CustomPaint(
+        painter: const _Mount(),
+        child: Center(
+          child: Text(
+            _number(number),
+            textScaler: TextScaler.noScaling,
+            style: const TextStyle(
+              fontSize: 19,
+              color: Color(0x8875684D),
+              fontFamily: 'IBM Plex Mono',
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _Mount extends CustomPainter {
+  const _Mount();
+  @override
+  void paint(Canvas canvas, Size size) {
+    final edge = size.width;
+    final pen = Paint()
+      ..color = const Color(0x668D805D)
+      ..strokeWidth = 1.2;
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()..color = const Color(0x0F806128),
+    );
+    for (var i = 0; i < 4; i++) {
+      canvas.drawLine(Offset.zero, Offset(edge, 0), pen);
+      canvas.drawLine(Offset(0, edge * .19), Offset(edge * .19, 0), pen);
+      canvas.translate(edge, 0);
+      canvas.rotate(math.pi / 2);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Mount oldDelegate) => false;
+}
+
+class _Print extends StatelessWidget {
+  const _Print(this.mark, {required this.side, required this.angle});
+  final Keepsake mark;
+  final double side;
+  final double angle;
+
+  @override
+  Widget build(BuildContext context) => Transform.rotate(
+    angle: angle,
+    child: CustomPaint(
+      painter: StampArt(mark.stamp, mark.slot + 1),
+      size: Size.square(side),
+    ),
+  );
+}
+
+class _Postcard extends StatelessWidget {
+  const _Postcard(this.mark);
+  final Keepsake mark;
+
+  @override
+  Widget build(BuildContext context) {
+    final issue = mark.issue;
+    return Paper(
+      background: InkColors.cream,
+      child: ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          ColoredBox(
+            color: InkColors.blue,
+            child: DefaultTextStyle.merge(
+              style: const TextStyle(color: InkColors.cream),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 7, 20, 0),
+                    child: PageLine('Марка № ${_number(mark.slot + 1)}'),
+                  ),
+                  LayoutBuilder(
+                    builder: (context, bounds) {
+                      final side = bounds.maxWidth * .6;
+                      return Semantics(
+                        image: true,
+                        label: mark.stamp.description,
+                        child: SizedBox(
+                          height: side * 1.2,
+                          child: CustomPaint(
+                            painter: const PostBackdrop(),
+                            child: Center(
+                              child: _Print(mark, side: side, angle: -.105),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                  const Perforation(),
+                ],
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(21, 20, 21, 26),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Caption(_date(issue.day)),
+                const SizedBox(height: 8),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Headline(mark.stamp.motif.title, 38),
+                ),
+                const Divider(height: 32, color: InkColors.ink, thickness: 1.5),
+                const Caption('На обороте  /  Мысль дня'),
+                const SizedBox(height: 12),
+                Text(
+                  issue.attempts.last.score.insight,
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                    height: 1.24,
+                    letterSpacing: -.45,
+                  ),
+                ),
+                const SizedBox(height: 26),
+                IssueAction('К альбому', () => Navigator.pop(context)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Letter extends StatelessWidget {
+  const _Letter({required this.width});
+  final double width;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Transform.rotate(
+      angle: -.18,
+      child: CustomPaint(
+        size: Size(width, width * .73),
+        painter: const _Envelope(),
+      ),
+    ),
+  );
+}
+
+class _Envelope extends CustomPainter {
+  const _Envelope();
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width / 140);
+    final paint = Paint();
+    const paper = Rect.fromLTWH(6, 12, 126, 80);
+    canvas.drawRect(
+      paper.shift(const Offset(3, 4)),
+      paint..color = InkColors.ink,
+    );
+    canvas.drawRect(paper, paint..color = InkColors.cream);
+    for (var i = 0; i < 10; i++) {
+      paint.color = i.isEven ? InkColors.orange : InkColors.blue;
+      final x = 7 + i * 12.0;
+      for (final y in [13.0, 85.0]) {
+        canvas.drawPath(
+          Path()
+            ..moveTo(x, y + 6)
+            ..relativeLineTo(4, -6)
+            ..relativeLineTo(7, 0)
+            ..relativeLineTo(-4, 6)
+            ..close(),
+          paint,
+        );
+      }
+    }
+    paint
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.2
+      ..color = InkColors.ink;
+    canvas.drawRect(paper, paint);
+    canvas.drawPath(
+      Path()
+        ..moveTo(6, 82)
+        ..lineTo(69, 39)
+        ..lineTo(132, 82),
+      paint,
+    );
+    final flap = Path()
+      ..moveTo(6, 20)
+      ..lineTo(69, 65)
+      ..lineTo(132, 20);
+    canvas.drawPath(
+      flap,
+      paint
+        ..style = PaintingStyle.fill
+        ..color = InkColors.cream,
+    );
+    canvas.drawPath(
+      flap,
+      paint
+        ..style = PaintingStyle.stroke
+        ..color = InkColors.ink,
+    );
+    const seal = Offset(69, 59);
+    canvas.drawCircle(
+      seal,
+      15,
+      paint
+        ..style = PaintingStyle.fill
+        ..color = InkColors.orange,
+    );
+    canvas.drawCircle(
+      seal,
+      15,
+      paint
+        ..style = PaintingStyle.stroke
+        ..color = InkColors.ink,
+    );
+    canvas.drawCircle(
+      seal,
+      10,
+      paint
+        ..style = PaintingStyle.fill
+        ..color = InkColors.cream,
+    );
+    canvas.drawCircle(const Offset(73, 56), 5, paint..color = InkColors.blue);
+    canvas.drawCircle(
+      const Offset(74, 54),
+      1.5,
+      paint..color = InkColors.cream,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_Envelope oldDelegate) => false;
+}

@@ -7,6 +7,7 @@ import '../features/armor/armor.dart';
 import '../training/exercise.dart';
 import '../training/journal_log.dart';
 import 'about.dart';
+import 'collection.dart';
 import 'components.dart';
 import 'format.dart';
 import 'results.dart';
@@ -75,6 +76,8 @@ class ProfilePage extends StatelessWidget {
                   ? 'Заверши все три задания дня, чтобы начать серию. Свободные тренировки сюда не входят.'
                   : 'Серия растёт за полностью пройденные выпуски. Пропущенный день начинает отсчёт заново.',
             ),
+            const SizedBox(height: 18),
+            AlbumLink(history: history),
             const Divider(height: 34, color: InkColors.ink, thickness: 1.5),
             const Caption('Личные рекорды'),
             const SizedBox(height: 12),

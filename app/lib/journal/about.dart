@@ -9,7 +9,7 @@ import '../training/journal_log.dart';
 import 'components.dart';
 import 'format.dart';
 
-const _version = '1.2.0-dev.1 (11)';
+const _version = '1.2.0-dev.2 (12)';
 
 class AboutAxon extends StatelessWidget {
   const AboutAxon({super.key, required this.log, required this.armor});
@@ -23,7 +23,7 @@ class AboutAxon extends StatelessWidget {
         backgroundColor: InkColors.cream,
         title: const Text('Удалить прогресс?'),
         content: const Text(
-          'На этом устройстве исчезнут результаты выпусков, серия, уровни и отметка о прохождении самолёта. Отменить это нельзя.',
+          'На этом устройстве исчезнут результаты выпусков, альбом марок, серия, уровни и отметка о прохождении самолёта. Отменить это нельзя.',
         ),
         actions: [
           TextButton(
@@ -80,7 +80,7 @@ class AboutAxon extends StatelessWidget {
         const Caption('Твои данные'),
         const SizedBox(height: 12),
         const Text(
-          'На устройстве хранятся даты занятий, уровни, число верных ответов, время, выводы выпусков и отметка из архива. Отдельные ответы и имя не сохраняются. Нет аккаунта, рекламы, трекеров или облачной синхронизации.',
+          'На устройстве хранятся даты занятий, уровни, число верных ответов, время, выводы выпусков и отметка из архива. Альбом собирается из истории выпусков. Отдельные ответы и имя не сохраняются. Нет аккаунта, рекламы, трекеров или облачной синхронизации.',
         ),
         const SizedBox(height: 12),
         const Text(

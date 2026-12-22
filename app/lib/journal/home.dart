@@ -11,6 +11,7 @@ import '../features/armor/armor.dart';
 import '../training/exercise.dart';
 import '../training/journal_log.dart';
 import '../training/run.dart';
+import 'collection.dart';
 import 'components.dart';
 import 'cover_art.dart';
 import 'format.dart';
@@ -99,6 +100,7 @@ class _JournalHomeState extends State<JournalHome> with WidgetsBindingObserver {
 
       void practice() =>
           _open(PracticePage(log: log, day: day, armor: widget.armor));
+      void album() => _open(StampAlbum(history: log.completedThrough(day)));
 
       final still = MediaQuery.disableAnimationsOf(context);
       return Paper(
@@ -262,9 +264,10 @@ class _JournalHomeState extends State<JournalHome> with WidgetsBindingObserver {
                               const SizedBox(height: 4),
                               Wrap(
                                 alignment: WrapAlignment.spaceBetween,
-                                spacing: 12,
+                                spacing: 8,
                                 children: [
                                   _SectionLink('Свободный режим', practice),
+                                  _SectionLink('Альбом', album),
                                   _SectionLink('Прогресс', stats),
                                 ],
                               ),
@@ -370,19 +373,13 @@ class _SectionLink extends StatelessWidget {
       foregroundColor: InkColors.blue,
       padding: EdgeInsets.zero,
       minimumSize: const Size(48, 48),
-      textStyle: const TextStyle(
+      textStyle: TextStyle(
         fontFamily: 'Onest',
         fontWeight: FontWeight.w700,
-        fontSize: 15,
+        fontSize: MediaQuery.sizeOf(context).width < 360 ? 14 : 15,
+        letterSpacing: -.35,
       ),
     ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Flexible(child: Text(label)),
-        const SizedBox(width: 4),
-        const Icon(Icons.north_east, size: 17),
-      ],
-    ),
+    child: Text(label),
   );
 }

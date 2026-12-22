@@ -1,3 +1,5 @@
+import 'dart:math' show max;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../design/journal.dart';
@@ -5,6 +7,7 @@ import '../design/palette.dart';
 import '../design/paper.dart';
 import '../training/exercise.dart';
 import '../training/journal_log.dart';
+import 'collection.dart';
 import 'components.dart';
 import 'format.dart';
 
@@ -18,7 +21,9 @@ class ResultsPage extends StatelessWidget {
     listenable: log,
     builder: (context, _) {
       final edition = log.edition(day);
-      final previous = log.completedThrough(day - 1);
+      final history = log.completedThrough(max(day, dayOf(DateTime.now())));
+      final index = history.indexWhere((item) => item.day == day);
+      final previous = history.skip(index + 1);
       final best =
           previous.isNotEmpty &&
           previous.every((d) => edition.accuracy > d.accuracy);
@@ -82,7 +87,9 @@ class ResultsPage extends StatelessWidget {
                 letterSpacing: -.6,
               ),
             ),
-            const SizedBox(height: 22),
+            const SizedBox(height: 18),
+            AlbumLink(history: history, highlight: history.length - 1 - index),
+            const SizedBox(height: 18),
             if (log.readFailed || log.writeFailed)
               SaveNotice(readError: log.readFailed, onRetry: log.retry),
             IssueAction(
