@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ru" prefix="og: https://ogp.me/ns#">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Axon — журнал, в который играют</title>
+  <meta name="description" content="Найди подмену на марке, запомни детали на перроне и реши, куда поставить броню. Три задания с разбором за пять минут.">
+  <meta name="theme-color" content="#193ed3">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="canonical" href="https://go.axon-journal.workers.dev/">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:site_name" content="Axon">
+  <meta property="og:url" content="https://go.axon-journal.workers.dev/">
+  <meta property="og:title" content="Axon — журнал, в который играют">
+  <meta property="og:description" content="Найди подмену на марке, запомни детали на перроне и реши, куда поставить броню. Три задания с разбором за пять минут.">
+  <meta property="og:image" content="https://go.axon-journal.workers.dev/cover.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Куда поставить броню? Самолёт с пробоинами на фоне оранжевого солнца.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23193ed3'/%3E%3Ccircle cx='16' cy='16' r='12' fill='%23fff6dd'/%3E%3Ccircle cx='19' cy='13' r='5' fill='%23193ed3'/%3E%3Ccircle cx='21' cy='11' r='1.6' fill='%23fff6dd'/%3E%3C/svg%3E">
+  <style>
+    @font-face { font-family: Onest; src: url('Onest-400.ttf'); font-display: swap }
+    @font-face { font-family: Onest; src: url('Onest-700.ttf'); font-weight: 700; font-display: swap }
+    @font-face { font-family: Oswald; src: url('Oswald-700.ttf'); font-weight: 700; font-display: swap }
+    * { box-sizing: border-box }
+    body {
+      --blue: #193ed3; --cream: #fff6dd; --ink: #131822; --orange: #ff6236;
+      margin: 0; min-height: 100vh; min-height: 100svh;
+      display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: center;
+      color: var(--ink); background: #e6dfcc;
+      background-image: radial-gradient(#13182217 .8px, transparent .9px);
+      background-size: 4px 4px; padding: 28px 16px;
+      font: 1.0625rem/1.4 Onest, Arial, sans-serif;
+    }
+    main { width: min(100%, 620px); background: var(--cream); box-shadow: 6px 7px 0 var(--ink) }
+    img { display: block; width: 100%; height: auto; background: var(--blue); color: var(--cream) }
+    section { position: relative; padding: 5.5% 5.7% 5% }
+    section::before {
+      content: ''; position: absolute; inset: -5px 0 auto; height: 6px;
+      background: radial-gradient(circle at 50% 100%, var(--cream) 5px, transparent 5.5px) center / 14px 6px;
+    }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px 12px; border-bottom: 1.5px solid; padding-bottom: 10px; font: bold .8125rem/1.25 Consolas, monospace; text-transform: uppercase }
+    header b { color: var(--blue) }
+    header b::before { content: ''; display: inline-block; width: .72em; height: .72em; background: var(--orange); border-radius: 50%; margin-right: .55em }
+    h1 { margin: 18px 0 12px; font: bold clamp(2rem, 8.6vw, 2.8125rem)/1.08 Oswald, Impact, sans-serif; text-transform: uppercase; letter-spacing: -.045em; text-wrap: balance }
+    p { margin: 0; text-wrap: pretty }
+    a {
+      display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+      margin: 24px 0 13px; padding: 15px 19px; min-height: 57px; border-radius: 6px;
+      font-weight: 700; color: var(--cream); background: var(--ink); text-decoration: none;
+    }
+    a svg { flex: none }
+    a:focus-visible { outline: 3px dashed var(--blue); outline-offset: 4px }
+    a:active { transform: translateY(2px) }
+    @media (hover: hover) { a:hover { background: var(--blue) } }
+    @media (prefers-reduced-motion: no-preference) {
+      a svg { transition: transform .18s ease-out }
+      a:is(:hover,:focus-visible) svg { transform: translateX(4px) }
+    }
+    small { display: block; font-size: .875rem; line-height: 1.42 }
+    @media (max-width: 580px) {
+      body { align-content: start; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); background: var(--cream) }
+      main { box-shadow: none }
+      section { padding-bottom: 22px }
+    }
+    @media (max-height: 650px) {
+      h1 { margin-top: 12px }
+      a { margin-top: 16px }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <img src="cover.jpg" width="1200" height="630" alt="Axon. Куда поставить броню? Самолёт с пробоинами. Три задания, пять минут.">
+    <section>
+      <header><b>Закрытый тест</b><span>Выпуск № 01</span></header>
+      <h1>Журнал, в&nbsp;который играют</h1>
+      <p>Найди подмену на марке, запомни детали на перроне и реши, какую часть самолёта защитить. После каждого задания&nbsp;— разбор.</p>
+      <a href="https://axon-pilot.axon-journal.workers.dev/" rel="noreferrer">Открыть выпуск
+        <svg width="28" height="18" viewBox="0 0 28 18" aria-hidden="true"><path d="M0 9h26m-8-8 8 8-8 8" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+      </a>
+      <small>Логин и пароль — у того, кто прислал ссылку. Чтобы сохранить прогресс, открой её в Safari или Chrome.</small>
+    </section>
+  </main>
+</body>
+</html>
