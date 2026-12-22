@@ -86,7 +86,7 @@ class ProfilePage extends StatelessWidget {
             _Metric('Лучшая серия', pluralDays(log.bestStreak(day))),
             _Metric('Всего выпусков', '${history.length}'),
             const Divider(height: 34, color: InkColors.ink, thickness: 1.5),
-            const Caption('Твой уровень  /  До 3'),
+            const Headline('Твой уровень', 27),
             const SizedBox(height: 10),
             for (final track in Track.values)
               _Metric(track.label, '${log.levelFor(track, day + 1)} из 3'),
@@ -139,19 +139,23 @@ class _Metric extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 5),
-    child: Row(
+    child: Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 12,
+      runSpacing: 4,
       children: [
-        Expanded(child: Text(label)),
-        Expanded(
-          child: Text(
-            value,
-            textAlign: TextAlign.end,
-            style: const TextStyle(
-              fontSize: 20,
-              height: 1.2,
-              fontWeight: FontWeight.w700,
-              color: InkColors.blue,
-            ),
+        Text(
+          label,
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+        ),
+        Text(
+          value,
+          style: const TextStyle(
+            fontSize: 20,
+            height: 1.2,
+            fontWeight: FontWeight.w700,
+            color: InkColors.blue,
           ),
         ),
       ],

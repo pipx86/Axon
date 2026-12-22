@@ -1,7 +1,7 @@
 name: axon
 description: "Axon — ежедневный интерактивный журнал для внимания, памяти и мышления."
 publish_to: 'none'
-version: 1.2.0-dev.3+13
+version: 1.2.0-dev.4+14
 
 environment:
   sdk: ^3.14.3
