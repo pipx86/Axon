@@ -5,8 +5,8 @@ typedef Detail = ({String first, String second});
 enum Motif {
   lighthouse(
     'Маяк',
-    (first: 'Одна полоса на башне', second: 'Две полосы на башне'),
     (first: 'Луч направлен влево', second: 'Луч направлен вправо'),
+    (first: 'Одна полоса на башне', second: 'Две полосы на башне'),
   ),
   yacht(
     'Парусник',
@@ -48,8 +48,38 @@ enum Motif {
   ),
   mountains(
     'Канатная дорога',
-    (first: 'Солнце над горами', second: 'Месяц над горами'),
     (first: 'Одна кабина', second: 'Две кабины'),
+    (first: 'Солнце над горами', second: 'Месяц над горами'),
+  ),
+  satellite(
+    'Спутник',
+    (first: 'На панели два столбца', second: 'На панели три столбца'),
+    (first: 'На корпусе одна лампа', second: 'На корпусе две лампы'),
+  ),
+  volcano(
+    'Вулкан',
+    (first: 'Над кратером дым', second: 'Над кратером брызги лавы'),
+    (first: 'На склоне один поток', second: 'На склоне два потока'),
+  ),
+  tent(
+    'Палатка',
+    (first: 'Вход закрыт', second: 'Вход открыт'),
+    (first: 'Слева одна звезда', second: 'Слева три звезды'),
+  ),
+  castle(
+    'Замок',
+    (first: 'На башнях зубцы', second: 'На башнях острые крыши'),
+    (first: 'Над воротами одно окно', second: 'Над воротами два окна'),
+  ),
+  camera(
+    'Фотоаппарат',
+    (first: 'Объектив открыт', second: 'Объектив закрыт крышкой'),
+    (first: 'Кнопка спуска слева', second: 'Кнопка спуска справа'),
+  ),
+  owl(
+    'Сова',
+    (first: 'Крылья сложены', second: 'Крылья расправлены'),
+    (first: 'Оба глаза открыты', second: 'Один глаз закрыт'),
   );
 
   const Motif(this.title, this.large, this.small);
@@ -81,45 +111,29 @@ class AlbumRound {
       : stamp.smallDetail;
 }
 
-// Difficulty controls viewing time. Keep the same sheets for every pace
-// so changing the selection cannot reroll an unfinished daily exercise.
-// Pick changes by their visible footprint, not just the plate's variant name.
+// The pace must not reroll today's sheets. Deal the artwork independently
+// of the target: neither the motif nor previous positions rule out a tile.
 List<AlbumRound> generateTimedAlbum(int seed) {
   final random = Random(seed);
-  final positions = [0, 1, 2, 3]..shuffle(random);
-  const changes = [
-    [(Motif.balloon, false), (Motif.saturn, false), (Motif.mill, false)],
-    [(Motif.yacht, true), (Motif.rocket, false), (Motif.lighthouse, false)],
-    [(Motif.train, true), (Motif.whale, true)],
-  ];
-  return List.generate(changes.length, (index) {
-    final pool = changes[index];
-    final (subject, small) = pool[random.nextInt(pool.length)];
-    return _printRound(random, positions[index], subject, small: small);
+  final deck = Motif.values.toList()..shuffle(random);
+  const fineChances = [1, 4, 7]; // Eighths; both changes stay possible.
+  return List.generate(fineChances.length, (round) {
+    final original = List<Stamp>.generate(
+      4,
+      (i) => (
+        motif: deck[4 * round + i],
+        large: random.nextBool(),
+        small: random.nextBool(),
+      ),
+      growable: false,
+    );
+    final target = random.nextInt(original.length);
+    final stamp = original[target];
+    final fine = random.nextInt(8) < fineChances[round];
+    return AlbumRound._(original, target, (
+      motif: stamp.motif,
+      large: fine ? stamp.large : !stamp.large,
+      small: fine ? !stamp.small : stamp.small,
+    ));
   }, growable: false);
-}
-
-AlbumRound _printRound(
-  Random random,
-  int target,
-  Motif subject, {
-  required bool small,
-}) {
-  final others = Motif.values.where((m) => m != subject).toList()
-    ..shuffle(random);
-  final original = List.generate(
-    4,
-    (i) => (
-      motif: i == target ? subject : others.removeLast(),
-      large: random.nextBool(),
-      small: random.nextBool(),
-    ),
-    growable: false,
-  );
-  final stamp = original[target];
-  return AlbumRound._(original, target, (
-    motif: subject,
-    large: small ? stamp.large : !stamp.large,
-    small: small ? !stamp.small : stamp.small,
-  ));
 }

@@ -9,7 +9,7 @@ import '../training/journal_log.dart';
 import 'components.dart';
 import 'format.dart';
 
-const _version = '1.1.5 (10)';
+const _version = '1.2.0-dev.1 (11)';
 
 class AboutAxon extends StatelessWidget {
   const AboutAxon({super.key, required this.log, required this.armor});
@@ -67,7 +67,7 @@ class AboutAxon extends StatelessWidget {
         const SizedBox(height: 18),
         const Headline('Об Axon', 46),
         const SizedBox(height: 12),
-        const Caption('Закрытый тест  /  $_version'),
+        const Caption('Коллекция  /  $_version'),
         const SizedBox(height: 20),
         const Text(
           'Каждый день — три задания. Вернуться можно с последнего завершённого этапа. Незаконченный этап начнётся заново. Итог учитывает первые проверенные ответы и время на задания с разбором.',

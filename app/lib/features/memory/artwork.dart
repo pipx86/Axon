@@ -223,7 +223,7 @@ class _Station extends _Press {
     type('9', -31, 0, 13, _ink);
     canvas.save();
     canvas.rotate(math.pi / 6 * (scene.hour + scene.minute / 60));
-    path('M0 2V-17', null, 6);
+    path('M-2.6 2V-11L0 -20L2.6 -11V2Z', _ink, 0);
     canvas.restore();
     canvas.rotate(math.pi / 30 * scene.minute);
     path('M0 5V-23', null, 3.2);

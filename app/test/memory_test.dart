@@ -114,6 +114,27 @@ void main() {
     }
   });
 
+  test('Hard clock pairs never hinge on reading adjacent hours at :45', () {
+    final times = <String>{};
+    for (var seed = 0; seed < 100; seed++) {
+      final scene = StationScene(seed: seed, level: 3);
+      final question = scene.questions.singleWhere(
+        (q) => q.detail == Detail.clock,
+      );
+      times.add(scene.answer(Detail.clock));
+      final hours = question.options
+          .map((s) => int.parse(s.split(':').first))
+          .toSet();
+      expect(hours, hasLength(2));
+      final gap = (hours.first - hours.last).abs();
+      expect(gap, inInclusiveRange(2, 10), reason: question.options.toString());
+      for (final hour in hours) {
+        expect(question.options, containsAll(['$hour:15', '$hour:45']));
+      }
+    }
+    expect(times, containsAll(['11:45', '12:45', '5:45', '6:45']));
+  });
+
   Future<void> open(
     WidgetTester tester,
     ExerciseSession session, {

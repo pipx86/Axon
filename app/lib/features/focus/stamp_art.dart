@@ -46,8 +46,9 @@ class StampArt extends CustomPainter {
   // showing the cover: decoding a replacement on demand would reveal the answer.
   static ui.Image? _sheet;
   static final _filter = Paint()..filterQuality = FilterQuality.low;
-  static const columns = 6;
-  static const side = 336;
+  // 60 prints in one 2048 × 2048 texture, 16 MiB decoded as RGBA.
+  static const columns = 8;
+  static const side = 256;
   static Rect cell(Stamp stamp) {
     final index =
         stamp.motif.index * 4 + (stamp.large ? 2 : 0) + (stamp.small ? 1 : 0);
@@ -136,6 +137,18 @@ class StampArt extends CustomPainter {
         canvas.saturn(stamp);
       case Motif.mountains:
         canvas.mountains(stamp);
+      case Motif.satellite:
+        canvas.satellite(stamp);
+      case Motif.volcano:
+        canvas.volcano(stamp);
+      case Motif.tent:
+        canvas.tent(stamp);
+      case Motif.castle:
+        canvas.castle(stamp);
+      case Motif.camera:
+        canvas.camera(stamp);
+      case Motif.owl:
+        canvas.owl(stamp);
     }
     canvas.shape('M0 78H19V102H0Z', _ink, edge: _paper);
     canvas.drawRect(_field, _stroke(_ink, 3.4));
@@ -194,18 +207,18 @@ extension on Canvas {
     disk(83, 16, 11, _orange, 2);
     line('M7 16Q12 14 15 20Q16 14 23 14M21 25Q25 23 28 27Q30 22 34 22', _paper);
     shape(
-      s.small ? 'M48 30L101 28V55L48 35Z' : 'M48 30L-1 28V55L48 35Z',
+      s.large ? 'M48 30L101 28V55L48 35Z' : 'M48 30L-1 28V55L48 35Z',
       _paper,
       width: 0,
     );
-    shade(s.small ? 'M48 34L100 44V55Z' : 'M48 34L0 44V55Z', _orange);
+    shade(s.large ? 'M48 34L100 44V55Z' : 'M48 34L0 44V55Z', _orange);
     sea();
     shape('M41 25V17L49 10L57 17V25Z', _orange);
     line('M49 10V6M40 23H58');
     shape('M39 23H59V38H39Z', _paper);
     disk(49, 31, 5, _orange, 1.7);
     shape('M38 40H60L68 83H30Z', _paper);
-    if (s.large) {
+    if (s.small) {
       shape('M37 47H61L63 55H35ZM34 64H64L66 72H32Z', _orange, width: 1.6);
     } else {
       shape('M36 53H62L65 67H33Z', _orange, width: 1.6);
@@ -430,7 +443,7 @@ extension on Canvas {
 
   void mountains(Stamp s) {
     sky(_paper);
-    if (s.large) {
+    if (s.small) {
       shape('M37 7A18 18 0 1 0 43 35Q19 35 37 7Z', _orange, width: 0);
     } else {
       disk(27, 24, 18, _orange);
@@ -443,7 +456,7 @@ extension on Canvas {
     save();
     translate(34, 41);
     cabin();
-    if (s.small) {
+    if (s.large) {
       translate(39, 9);
       cabin();
     }
@@ -452,6 +465,216 @@ extension on Canvas {
       'M4 96L14 76L23 92L30 85L39 98L47 89L56 96L67 89L75 96L90 78L104 96V101H4Z',
       _ink,
     );
+  }
+
+  void satellite(Stamp s) {
+    sky(_ink);
+    disk(19, 20, 12, _orange);
+    shade('M18 8Q28 24 11 29Q27 38 31 21Q30 9 18 8Z');
+    line('M5 38H13M9 34V42M75 10H85M80 5V15', _paper);
+    shape('M-3 100Q38 58 102 81V103H-3Z', _blue, edge: _paper);
+    shape(
+      'M28 103L32 89L56 81L62 89L78 91L73 103Z M80 79L90 91L103 88V80Z',
+      _paper,
+      width: 0,
+    );
+    shade('M18 101Q70 73 105 85V103H18Z');
+    save();
+    translate(51, 49);
+    rotate(-.42);
+    line('M-25 0H25M0 -25V-9M0 13V22', _paper, 4);
+    for (final sign in [-1.0, 1.0]) {
+      save();
+      scale(sign, 1);
+      translate(17, 0);
+      for (var i = 0; i < (s.large ? 3 : 2); i++) {
+        shape('M0 -14H10V14H0Z', _blue, edge: _paper, width: 1.6);
+        line('M0 -5H10M0 5H10', _paper, 1.4);
+        translate(10, 0);
+      }
+      restore();
+    }
+    shape('M-13 -12H13V12L8 16H-8L-13 12Z', _orange);
+    shape('M-13 -12H13V-5H-13ZM-13 8H13L8 14H-8Z', _paper);
+    if (s.small) {
+      disk(-5, 1, 3.6, _ink);
+      disk(5, 1, 3.6, _ink);
+    } else {
+      disk(0, 1, 3.6, _ink);
+    }
+    shape('M-16 -31Q-13 -6 16 -31Z', _paper);
+    line('M0 -28V-38', _paper, 2.5);
+    disk(0, -39, 3.5, _orange);
+    restore();
+  }
+
+  void volcano(Stamp s) {
+    sky(_blue);
+    disk(79, 24, 16, _paper);
+    line('M-1 26H14M8 31H27M72 48H98M82 42H103', _paper);
+    if (s.large) {
+      shape('M40 43L20 14L39 26L39 3L49 25L67 10L55 43Z', _orange);
+      shape('M43 40L38 32L47 36L53 29L51 40Z', _paper, width: 0);
+      disk(27, 8, 3, _orange, 1.5);
+      disk(58, 25, 3.2, _orange, 1.5);
+    } else {
+      shape(
+        'M41 43Q47 31 34 31C24 33 21 24 24 20C8 24 5 5 24 8Q33 -1 42 9C54 4 63 13 59 22Q66 32 54 34L53 43Z',
+        _paper,
+      );
+      shade(
+        'M10 15Q30 19 40 14Q46 25 59 22Q66 32 54 34L53 43H41Q47 31 34 31Q21 32 24 20Q16 22 10 15Z',
+      );
+    }
+    shape('M-3 84L15 69L38 39H57L76 65L103 82V102H-3Z', _ink);
+    shape(
+      'M-2 86L21 67L36 48L19 79L38 64L28 87L53 74L72 91H-2Z',
+      _paper,
+      width: 0,
+    );
+    shade('M3 83L32 60L23 80L40 71L32 88H3Z');
+    shape('M35 42Q46 38 59 42L66 52L53 48L46 53L40 48L29 53Z', _orange);
+    line('M46 48L40 60L47 63L41 78', _orange, 5);
+    if (s.small) line('M56 46L60 57L57 62L69 76', _orange, 5);
+    shape('M-1 89L18 84L27 90L73 83L102 87V101H-1Z', _blue);
+    line('M25 94H46M54 91H74M77 96H94', _paper, 2.5);
+  }
+
+  void tent(Stamp s) {
+    sky(_blue);
+    disk(74, 24, 17, _paper);
+    line('M11 13H21M16 8V18', _paper, 2.6);
+    if (s.small) line('M26 27H36M31 22V32M34 10H42M38 6V14', _paper, 2.6);
+    shape('M-2 59L20 40L37 53L63 20L102 62V94H-2Z', _paper);
+    shade('M50 39L63 20L97 59L73 52L63 39L56 46Z');
+    for (final x in [9.0, 89.0]) {
+      save();
+      translate(x, 45);
+      shape('M0 -16L-9 4H-5L-13 20H-2V35H2V20H13L5 4H9Z', _ink);
+      restore();
+    }
+    shape('M-1 72Q23 64 58 73Q83 77 103 68V102H-1Z', _blue);
+    line('M22 94L49 91M61 94L83 91M89 89L98 88', _paper);
+    shape('M11 81L34 38L70 43L91 79L58 87Z', _orange, width: 2.6);
+    shade('M35 40L70 43L91 79L58 87Z');
+    line('M34 38L58 87M33 36L2 74M69 41L98 72');
+    line('M70 46L77 62', _paper, 2.4);
+    if (s.large) {
+      shape('M21 81L34 50L49 85Z', _ink);
+      line('M47 80L35 53L38 80Z', _paper, 2.5);
+    } else {
+      line('M34 50V83', _ink, 3);
+      line('M37 54V64', _paper, 2);
+    }
+  }
+
+  void castle(Stamp s) {
+    sky(_orange);
+    disk(50, 42, 34, _paper);
+    line('M4 23H22M37 11H56M57 16H73M81 8H95', _paper, 1.7);
+    shape('M36 58V31H50V45H65V65Z', _blue);
+    line('M43 32V15', _ink, 2.6);
+    shape('M43 15L61 20L43 25Z', _blue);
+    for (final x in [20.0, 80.0]) {
+      save();
+      translate(x, 43);
+      shape('M-10 -3H10V42H-10Z', _paper);
+      shade('M3 1H10V42H3Z');
+      if (s.large) {
+        shape('M-15 0L0 -30L15 0Z', _blue);
+        line('M-8 -4L0 -21', _paper);
+      } else {
+        shape('M-14 0V-17H-8V-10H-3V-17H3V-10H8V-17H14V0Z', _blue);
+      }
+      line('M-13 0H13M0 8V16', _ink, 3);
+      restore();
+    }
+    shape('M25 87V50H32V55H39V50H46V55H54V50H61V55H68V50H75V87Z', _paper);
+    shape('M40 87V77A10 10 0 0 1 60 77V87Z', _ink);
+    line('M44 76H56M49 73V86M54 75V86', _orange, 1.6);
+    if (s.small) {
+      line('M43 59V63M57 59V63', _ink, 4.5);
+    } else {
+      line('M50 59V63', _ink, 4.5);
+    }
+    shape('M-1 91L23 83L37 87L57 84L79 87L102 79V102H-1Z', _blue);
+    line('M25 94H54M71 93H88', _paper);
+  }
+
+  void camera(Stamp s) {
+    sky(_paper);
+    disk(51, 46, 42, _orange);
+    shade('M11 45Q60 76 90 32Q97 86 55 88Q15 89 11 45Z');
+    line('M6 17L13 24M4 29L10 30M94 15L87 22M96 27L90 29');
+    save();
+    translate(50, 53);
+    rotate(-.15);
+    save();
+    translate(s.small ? 29 : -29, -26);
+    shape('M-6 2V-6H6V2Z', _paper);
+    restore();
+    shape('M-41 -23H-18L-12 -33H12L18 -23H41V28H-41Z', _ink, width: 3);
+    shape('M-41 -23H-18L-12 -33H12L18 -23H41V-9H-41Z', _paper);
+    shape('M-38 -8H38V24H-38Z', _blue, width: 0);
+    line('M-35 -1V18M-30 -1V18M30 -1V18M35 -1V18', _paper, 1.5);
+    shape('M-9 -28H9V-22H-9Z', _blue);
+    disk(0, 4, 25, _paper, 3);
+    disk(0, 4, 20, _ink);
+    if (s.large) {
+      disk(0, 4, 17, _orange);
+      line('M-13 0H-6M6 0H13M-13 7H-6M6 7H13', _ink, 2.8);
+    } else {
+      disk(0, 4, 15, _blue, 2);
+      disk(0, 4, 8, _ink, 1);
+      disk(-6, -2, 5, _paper);
+      disk(6, 8, 2.2, _paper);
+    }
+    restore();
+    line('M34 93L65 88M58 95L85 91');
+  }
+
+  void owl(Stamp s) {
+    sky(_ink);
+    disk(51, 44, 37, _orange);
+    shade('M13 44Q67 70 87 28Q93 78 55 83Q17 85 13 44Z');
+    line('M8 16H17M12 12V20M82 9H94M88 3V15M87 73H95M91 69V77', _paper);
+    line('M-3 95L103 79M72 84L89 92', _paper, 4);
+    shape('M27 50Q26 83 52 86Q75 84 73 47Z', _paper, width: 2.5);
+    line('M41 84V90M46 83V89M55 84V90M60 83V89', _orange, 3);
+    for (var i = 0; i < 2; i++) {
+      save();
+      if (i == 1) {
+        translate(100, 0);
+        scale(-1, 1);
+      }
+      if (s.large) {
+        shape(
+          'M34 43L1 27Q0 58 9 57L11 51Q12 69 20 64L21 56Q24 68 33 57Z',
+          _blue,
+        );
+        line('M7 38L25 46M9 45L21 50', _paper, 2);
+      } else {
+        shape('M34 43Q15 52 30 77L38 59Z', _blue);
+        line('M29 54L30 65', _paper, 2);
+      }
+      restore();
+    }
+    shape(
+      'M24 17L39 25Q50 21 61 25L76 17L73 38Q81 64 50 65Q19 64 27 38Z',
+      _blue,
+      width: 2.5,
+    );
+    for (final x in [38.0, 62.0]) {
+      disk(x, 43, 13, _paper, 2);
+      if (s.small && x > 50) {
+        line('M55 43Q62 49 69 43', _ink, 3.4);
+      } else {
+        disk(x, 43, 7, _ink);
+        disk(x + 2, 40, 2.5, _paper);
+      }
+    }
+    shape('M45 54L50 62L55 54Z', _orange);
+    line('M40 68L44 72L48 68M52 68L56 72L60 68M46 75L50 79L54 75');
   }
 
   void cabin() {

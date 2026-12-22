@@ -158,10 +158,13 @@ class StationScene {
         ..shuffle(random);
     }
     if (detail == Detail.clock && level == 3) {
-      final start = _quarterHours.indexOf(hour) ~/ 3 * 3;
-      final nearby = _quarterHours.sublist(start, start + 3)..remove(hour);
+      // At :45 the short hand nearly touches the next hour on a phone.
+      // Skip both neighbours in the circular list, symmetrically for every hour.
+      final offset = 2 + random.nextInt(_quarterHours.length - 3);
+      final other =
+          (_quarterHours.indexOf(hour) + offset) % _quarterHours.length;
       return [
-        for (final h in [hour, nearby[random.nextInt(nearby.length)]])
+        for (final h in [hour, _quarterHours[other]])
           for (final m in [15, 45]) '$h:$m',
       ]..shuffle(random);
     }

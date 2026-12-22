@@ -5,15 +5,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  test('Three different targets, one changed detail, subtle final print', () {
+  test('Twelve different pictures, one change on each sheet', () {
     for (final seed in [for (var i = 0; i < 80; i++) i, 0x7fffffff]) {
       final rounds = generateTimedAlbum(seed);
-      expect(rounds.map((r) => r.target).toSet(), hasLength(3));
-      expect(rounds.map((r) => r.replacement.motif).toSet(), hasLength(3));
+      final seen = <Motif>{};
+      expect(rounds, hasLength(3));
       for (final round in rounds) {
         expect(round.original, hasLength(4));
-        expect(round.original.map((s) => s.motif).toSet(), hasLength(4));
         for (final (i, stamp) in round.original.indexed) {
+          expect(seen.add(stamp.motif), isTrue);
           final copy = round.copyAt(i);
           expect(copy.motif, stamp.motif);
           if (round.target != i) {
@@ -24,14 +24,52 @@ void main() {
           }
         }
       }
-      expect(
-        rounds.first.replacement.large,
-        isNot(rounds.first.original[rounds.first.target].large),
-      );
-      expect(
-        rounds.last.replacement.small,
-        isNot(rounds.last.original[rounds.last.target].small),
-      );
+    }
+  });
+
+  test('Neither the visible copy nor past positions give away a target', () {
+    const samples = 10000;
+    final positions = List.generate(3, (_) => <int, List<int>>{});
+    final shown = List.generate(3, (_) => <Stamp, int>{});
+    final hits = List.generate(3, (_) => <Stamp, int>{});
+    final fine = List.filled(3, 0);
+    for (var seed = 0; seed < samples; seed++) {
+      var history = 0;
+      for (final (i, round) in generateTimedAlbum(seed).indexed) {
+        final row = positions[i].putIfAbsent(history, () => List.filled(4, 0));
+        row[round.target]++;
+        history = history * 4 + round.target;
+        for (var j = 0; j < 4; j++) {
+          final copy = round.copyAt(j);
+          shown[i][copy] = (shown[i][copy] ?? 0) + 1;
+        }
+        final changed = round.replacement;
+        hits[i][changed] = (hits[i][changed] ?? 0) + 1;
+        if (changed.small != round.original[round.target].small) fine[i]++;
+      }
+    }
+
+    for (var i = 0; i < 3; i++) {
+      // Even picking the most frequent answer for every observed history
+      // in this very sample should barely outperform a random guess.
+      var guesses = 0;
+      for (final row in positions[i].values) {
+        guesses += row.reduce((a, b) => a > b ? a : b);
+      }
+      expect(guesses / samples, lessThanOrEqualTo(.28));
+      expect(shown[i], hasLength(Motif.values.length * 4));
+      for (final entry in shown[i].entries) {
+        final rate = (hits[i][entry.key] ?? 0) / entry.value;
+        expect(rate, closeTo(.25, .10), reason: 'Round $i, ${entry.key}');
+      }
+      for (final motif in Motif.values) {
+        final count = hits[i].entries
+            .where((e) => e.key.motif == motif)
+            .fold(0, (n, entry) => n + entry.value);
+        expect(count / samples, closeTo(1 / Motif.values.length, .02));
+      }
+      expect(fine[i], inExclusiveRange(0, samples));
+      if (i > 0) expect(fine[i], greaterThan(fine[i - 1]));
     }
   });
 
