@@ -37,6 +37,7 @@ class _TrainingRunState extends State<TrainingRun> with WidgetsBindingObserver {
   ExerciseSession? _session;
   Attempt? _practiceResult;
   bool _plane = false;
+  bool _justCompleted = false;
 
   @override
   void initState() {
@@ -96,7 +97,10 @@ class _TrainingRunState extends State<TrainingRun> with WidgetsBindingObserver {
         }
         log!.record(day!, track, result);
         setState(() {
-          if (!log.edition(day).complete) _prepare();
+          final issue = log.edition(day);
+          _justCompleted =
+              issue.complete && identical(issue.attempts.last, result);
+          if (!issue.complete) _prepare();
         });
       },
     );
@@ -118,7 +122,9 @@ class _TrainingRunState extends State<TrainingRun> with WidgetsBindingObserver {
     if (session == null) {
       final log = widget.log!;
       final day = widget.day!;
-      if (log.edition(day).complete) return ResultsPage(log: log, day: day);
+      if (log.edition(day).complete) {
+        return ResultsPage(log: log, day: day, justCompleted: _justCompleted);
+      }
       return FocusStart(
         initial: FocusPace.values[log.levelFor(Track.focus, day) - 1],
         onExit: () => Navigator.pop(context),

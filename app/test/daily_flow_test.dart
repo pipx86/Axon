@@ -6,7 +6,9 @@ import 'package:axon/features/focus/focus.dart';
 import 'package:axon/features/memory/scene.dart';
 import 'package:axon/journal/about.dart';
 import 'package:axon/journal/collection.dart';
+import 'package:axon/journal/cover_art.dart';
 import 'package:axon/journal/practice.dart';
+import 'package:axon/journal/profile.dart';
 import 'package:axon/journal/results.dart';
 import 'package:axon/progress/progress_store.dart';
 import 'package:axon/training/exercise.dart';
@@ -147,7 +149,14 @@ void main() {
       await press(tester, find.byTooltip('К выбору'));
       await click('В. Моторы');
       await click('Проверить версию');
-      await click('Итоги дня');
+      await tester.ensureVisible(find.text('Итоги дня'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Итоги дня'));
+      await tester.pump();
+      expect(find.text('НОВАЯ МАРКА'), findsOneWidget);
+      expect(find.byType(Dateline), findsNothing);
+      await tester.pumpAndSettle();
+      expect(tester.widget<Dateline>(find.byType(Dateline)).date, dateOf(day));
       await log.saved;
       expect(find.text('6/7'), findsOneWidget);
       expect(find.text('86%'), findsOneWidget);
@@ -170,6 +179,10 @@ void main() {
       expect(restored.edition(day).complete, isTrue);
       expect(restored.edition(day + 1).attempts, isEmpty);
       expect(restored.firstCase(day + 1), isFalse);
+      await enter();
+      expect(find.text('НОВАЯ МАРКА'), findsNothing);
+      expect(find.text('МАРКА ВЫПУСКА'), findsOneWidget);
+      expect(find.byType(Dateline), findsOneWidget);
     },
   );
 
@@ -255,6 +268,87 @@ void main() {
     1,
     ExerciseScore(correct: 0, total: 1, insight: 'Личная заметка'),
     45,
+  );
+
+  testWidgets('A reduced-motion award is already stamped on the first frame', (
+    tester,
+  ) async {
+    phone(tester);
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final log = JournalLog(_Local());
+    for (final track in Track.values) {
+      log.record(20000, track, attempt);
+    }
+    await tester.pumpWidget(
+      MaterialApp(home: ResultsPage(log: log, day: 20000, justCompleted: true)),
+    );
+    expect(find.text('НОВАЯ МАРКА'), findsOneWidget);
+    expect(tester.widget<Dateline>(find.byType(Dateline)).date, dateOf(20000));
+  });
+
+  testWidgets(
+    'Narrow progress separates time limits and opens the week without a second award',
+    (tester) async {
+      phone(tester);
+      tester.view.physicalSize = const Size(320, 568);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.65;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final disk = _Local();
+      final log = JournalLog(disk);
+      for (final (i, day) in [19989, 19996, 19999, 20000].indexed) {
+        log.record(
+          day,
+          Track.focus,
+          Attempt(
+            i == 1 ? 2 : 1,
+            ExerciseScore(correct: i, total: 3, insight: 'Марки'),
+            10,
+          ),
+        );
+        log.record(day, Track.memory, attempt);
+        log.record(day, Track.logic, attempt);
+      }
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ProfilePage(log: log, day: 20000, armor: ArmorController(disk)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      Future<void> tapLabel(String title) async {
+        final label = find.text(title);
+        if (label.evaluate().isEmpty) {
+          await tester.scrollUntilVisible(label, 180);
+        }
+        await press(tester, label.first);
+      }
+
+      await tapLabel('ИТОГИ НЕДЕЛИ');
+      expect(find.text('3/7'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('5 С   /   1/3'), 180);
+      expect(find.text('5 С   /   1/3'), findsOneWidget);
+      await tapLabel('Открыть итоги дня');
+      expect(find.text('МАРКА ВЫПУСКА'), findsOneWidget);
+      expect(find.text('НОВАЯ МАРКА'), findsNothing);
+      await press(tester, find.byTooltip('Назад'));
+      await tester.drag(find.byType(ListView), const Offset(0, 1300));
+      await tester.pumpAndSettle();
+      await press(tester, find.byTooltip('Назад'));
+      await tapLabel('Внимание');
+      expect(find.text('Верно 5 из 6  ·  83%'), findsOneWidget);
+      await tapLabel('30 дней');
+      expect(find.text('Верно 5 из 9  ·  56%'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(RegExp('Точность по дням.*другая сложность')),
+        findsOneWidget,
+      );
+      await tapLabel('5 с');
+      await tester.drag(find.byType(ListView), const Offset(0, 1400));
+      await tester.pumpAndSettle();
+      expect(find.text('Верно 1 из 3  ·  33%'), findsOneWidget);
+      expect(log.completedThrough(20000), hasLength(4));
+    },
   );
 
   test(
@@ -747,6 +841,7 @@ void main() {
       expect(find.text('Начать занятие'), findsOneWidget);
       expect(find.text('Куда поставить броню?'), findsOneWidget);
       await press(tester, find.text('Прогресс'));
+      await tester.scrollUntilVisible(find.text('Альбом марок'), 240);
       await press(tester, find.text('Альбом марок'));
       expect(find.text('ВСЕГО: 0'), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp(r'^Марка \d+\.')), findsNothing);

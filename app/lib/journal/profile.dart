@@ -6,11 +6,13 @@ import '../design/paper.dart';
 import '../features/armor/armor.dart';
 import '../training/exercise.dart';
 import '../training/journal_log.dart';
+import '../training/statistics.dart';
 import 'about.dart';
 import 'collection.dart';
 import 'components.dart';
 import 'format.dart';
 import 'results.dart';
+import 'trends.dart';
 
 class ProfilePage extends StatelessWidget {
   const ProfilePage({
@@ -28,10 +30,7 @@ class ProfilePage extends StatelessWidget {
     listenable: log,
     builder: (context, _) {
       final history = log.completedThrough(day);
-      final best = history.fold(
-        0,
-        (peak, e) => e.accuracy > peak ? e.accuracy : peak,
-      );
+      final week = WeeklyReport(history, day);
       final streak = log.streak(day);
       void open(Widget page) => Navigator.push(
         context,
@@ -70,19 +69,21 @@ class ProfilePage extends StatelessWidget {
                   ),
               ],
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 16),
+            WeeklyLink(log: log, week: week, day: day, history: history),
+            const SizedBox(height: 22),
+            TrackLineup(log: log, history: history, day: day, week: week),
+            const SizedBox(height: 16),
             Text(
               history.isEmpty
-                  ? 'Заверши все три задания дня, чтобы начать серию. Свободные тренировки сюда не входят.'
-                  : 'Серия растёт за полностью пройденные выпуски. Пропущенный день начинает отсчёт заново.',
+                  ? 'Заверши три задания дня, чтобы получить первую марку и увидеть результат. Свободный режим не учитывается.'
+                  : 'Серия и альбом учитывают все завершённые выпуски. В графики попадают только результаты с известными текущими правилами.',
+              style: const TextStyle(fontSize: 14),
             ),
             const SizedBox(height: 18),
             AlbumLink(history: history),
-            const Divider(height: 34, color: InkColors.ink, thickness: 1.5),
-            const Caption('Личные рекорды'),
-            const SizedBox(height: 12),
+            const SizedBox(height: 18),
             _Metric('Лучшая серия', pluralDays(log.bestStreak(day))),
-            _Metric('Лучшая точность', history.isEmpty ? '—' : '$best%'),
             _Metric('Всего выпусков', '${history.length}'),
             const Divider(height: 34, color: InkColors.ink, thickness: 1.5),
             const Caption('Твой уровень  /  До 3'),

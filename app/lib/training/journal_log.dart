@@ -21,7 +21,17 @@ abstract interface class JournalStore {
 
 @immutable
 class Attempt {
-  const Attempt(this.level, this.score, this.seconds);
+  const Attempt(
+    this.level,
+    this.score,
+    this.seconds, {
+    this.rules = currentRules,
+  });
+
+  // Independent of the build number. Unlabelled scores predate comparable
+  // records; never upgrade them just because another stage was saved.
+  static const currentRules = 1;
+  final int? rules;
 
   final int level;
   final ExerciseScore score;
@@ -35,12 +45,22 @@ class Attempt {
     score.total,
     seconds,
     score.insight,
+    ?rules,
   ];
 
   static Attempt decode(Object? data) {
+    if (data is! List) throw const FormatException('Неверные данные задания');
     if (data
-        case [int level, int correct, int total, int seconds, String insight]
-        when level >= 1 &&
+        case [
+          int level,
+          int correct,
+          int total,
+          int seconds,
+          String insight,
+          ...,
+        ]
+        when (data.length == 5 || (data.length == 6 && data[5] is int)) &&
+            level >= 1 &&
             level <= 3 &&
             total > 0 &&
             correct >= 0 &&
@@ -50,6 +70,7 @@ class Attempt {
         level,
         ExerciseScore(correct: correct, total: total, insight: insight),
         seconds,
+        rules: data.length == 5 ? null : data[5] as int,
       );
     }
     throw const FormatException('Неверные данные задания');

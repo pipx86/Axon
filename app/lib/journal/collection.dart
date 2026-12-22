@@ -37,7 +37,14 @@ List<Keepsake> collectSheet(List<Edition> history, int sheet) {
 }
 
 class AlbumLink extends StatelessWidget {
-  const AlbumLink({super.key, required this.history, this.highlight});
+  const AlbumLink({
+    super.key,
+    required this.history,
+    this.highlight,
+    this.justCompleted = false,
+  });
+
+  final bool justCompleted;
 
   final List<Edition> history;
   final int? highlight;
@@ -68,6 +75,8 @@ class AlbumLink extends StatelessWidget {
             children: [
               if (mark == null)
                 const _Letter(width: 76)
+              else if (highlight != null)
+                _Postmarked(mark, animate: justCompleted)
               else
                 _Print(mark, side: 76, angle: -.12),
               const SizedBox(width: 12),
@@ -84,6 +93,8 @@ class AlbumLink extends StatelessWidget {
                       Caption(
                         highlight == null
                             ? 'Собрано: ${history.length}'
+                            : justCompleted
+                            ? 'Новая марка'
                             : 'Марка выпуска',
                       ),
                       const SizedBox(height: 4),
@@ -112,6 +123,85 @@ class AlbumLink extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class WeeklyPrint extends StatelessWidget {
+  const WeeklyPrint({super.key, required this.history});
+  final List<Edition> history;
+
+  @override
+  Widget build(BuildContext context) {
+    if (history.isEmpty) return const _Letter(width: 94);
+    final sheet = (history.length - 1) ~/ _capacity;
+    final mark = collectSheet(history, sheet).last;
+    return Semantics(
+      image: true,
+      label: 'Последняя марка недели: ${mark.stamp.motif.title}',
+      child: _Print(mark, side: 98, angle: .14),
+    );
+  }
+}
+
+class _Postmarked extends StatelessWidget {
+  const _Postmarked(this.mark, {required this.animate});
+  final Keepsake mark;
+  final bool animate;
+
+  @override
+  Widget build(BuildContext context) {
+    final still = !animate || MediaQuery.disableAnimationsOf(context);
+    final seal = DecoratedBox(
+      decoration: const BoxDecoration(
+        shape: BoxShape.circle,
+        color: InkColors.ink,
+      ),
+      child: Dateline(date: dateOf(mark.issue.day), width: 52),
+    );
+    return SizedBox(
+      width: 102,
+      height: 92,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          _Print(mark, side: 85, angle: -.12),
+          Positioned(
+            right: 0,
+            bottom: 0,
+            child: still
+                ? seal
+                : TweenAnimationBuilder<double>(
+                    duration: const Duration(milliseconds: 720),
+                    tween: Tween(begin: 0, end: 1),
+                    child: RepaintBoundary(child: seal),
+                    builder: (context, t, child) {
+                      if (t < .45) return const SizedBox.shrink();
+                      final impact = const Interval(
+                        .45,
+                        .86,
+                        curve: Curves.easeIn,
+                      ).transform(t);
+                      final settle = const Interval(
+                        .86,
+                        1,
+                        curve: Curves.easeOut,
+                      ).transform(t);
+                      return Transform.translate(
+                        offset: Offset(0, -22 * (1 - impact)),
+                        child: Transform.scale(
+                          scale: 1.48 - .56 * impact + .08 * settle,
+                          child: Opacity(
+                            opacity: ((t - .45) * 5).clamp(0, 1),
+                            child: child,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
       ),
     );
   }

@@ -12,7 +12,13 @@ import 'components.dart';
 import 'format.dart';
 
 class ResultsPage extends StatelessWidget {
-  const ResultsPage({super.key, required this.log, required this.day});
+  const ResultsPage({
+    super.key,
+    required this.log,
+    required this.day,
+    this.justCompleted = false,
+  });
+  final bool justCompleted;
   final JournalLog log;
   final int day;
 
@@ -23,80 +29,76 @@ class ResultsPage extends StatelessWidget {
       final edition = log.edition(day);
       final history = log.completedThrough(max(day, dayOf(DateTime.now())));
       final index = history.indexWhere((item) => item.day == day);
-      final previous = history.skip(index + 1);
-      final best =
-          previous.isNotEmpty &&
-          previous.every((d) => edition.accuracy > d.accuracy);
-      final change = previous.isEmpty
-          ? null
-          : edition.accuracy - previous.first.accuracy;
       return Paper(
         background: InkColors.orange,
-        child: ListView(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(21, 8, 21, 24),
-          children: [
-            PageLine('Итоги дня', trailing: Caption(calendarDate(dateOf(day)))),
-            const SizedBox(height: 18),
-            const Headline('Выпуск\nпройден', 48),
-            const SizedBox(height: 18),
-            _Score(edition.correct, edition.total, edition.seconds),
-            if (change != null) ...[
-              const SizedBox(height: 12),
-              Text(
-                '${best ? 'Личный рекорд! ' : ''}${change > 0 ? '+' : ''}$change п. п. к предыдущему выпуску.',
-                style: const TextStyle(fontWeight: FontWeight.w700),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              PageLine(
+                'Итоги дня',
+                trailing: Caption(calendarDate(dateOf(day))),
               ),
-            ],
-            const SizedBox(height: 18),
-            const Divider(color: InkColors.ink, thickness: 1.5),
-            for (final (index, item) in edition.attempts.indexed)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 12,
-                  runSpacing: 4,
-                  children: [
-                    Text(
-                      Track.values[index].label,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    Wrap(
-                      spacing: 12,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Caption('Ур. ${item.level}'),
-                        Text('${item.score.correct}/${item.score.total}'),
-                        Caption(clock(item.seconds)),
-                      ],
-                    ),
-                  ],
+              const SizedBox(height: 18),
+              const Headline('Выпуск\nпройден', 48),
+              const SizedBox(height: 18),
+              AlbumLink(
+                history: history,
+                highlight: history.length - 1 - index,
+                justCompleted: justCompleted,
+              ),
+              const SizedBox(height: 18),
+              _Score(edition.correct, edition.total, edition.seconds),
+              const SizedBox(height: 18),
+              const Divider(color: InkColors.ink, thickness: 1.5),
+              for (final (index, item) in edition.attempts.indexed)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 12,
+                    runSpacing: 4,
+                    children: [
+                      Text(
+                        Track.values[index].label,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      Wrap(
+                        spacing: 12,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Caption('Ур. ${item.level}'),
+                          Text('${item.score.correct}/${item.score.total}'),
+                          Caption(clock(item.seconds)),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              const Divider(color: InkColors.ink, thickness: 1.5),
+              const SizedBox(height: 14),
+              Caption('Мысль дня  /  ${pluralDays(log.streak(day))} подряд'),
+              const SizedBox(height: 10),
+              Text(
+                edition.attempts.last.score.insight,
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  height: 1.2,
+                  letterSpacing: -.6,
                 ),
               ),
-            const Divider(color: InkColors.ink, thickness: 1.5),
-            const SizedBox(height: 14),
-            Caption('Мысль дня  /  ${pluralDays(log.streak(day))} подряд'),
-            const SizedBox(height: 10),
-            Text(
-              edition.attempts.last.score.insight,
-              style: const TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-                height: 1.2,
-                letterSpacing: -.6,
+              const SizedBox(height: 18),
+              if (log.readFailed || log.writeFailed)
+                SaveNotice(readError: log.readFailed, onRetry: log.retry),
+              IssueAction(
+                'В журнал',
+                () => Navigator.of(context).popUntil((route) => route.isFirst),
               ),
-            ),
-            const SizedBox(height: 18),
-            AlbumLink(history: history, highlight: history.length - 1 - index),
-            const SizedBox(height: 18),
-            if (log.readFailed || log.writeFailed)
-              SaveNotice(readError: log.readFailed, onRetry: log.retry),
-            IssueAction(
-              'В журнал',
-              () => Navigator.of(context).popUntil((route) => route.isFirst),
-            ),
-          ],
+            ],
+          ),
         ),
       );
     },
