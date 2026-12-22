@@ -101,6 +101,9 @@ class StationPainter extends CustomPainter {
     null => _poster,
     Detail.train => Rect.fromLTWH(scene.cabRight ? 25 : 181, 133, 154, 96),
     Detail.cab => Rect.fromLTWH(scene.cabRight ? 185 : 0, 102, 175, 112),
+    Detail.locomotive => const Rect.fromLTWH(0, 94, 360, 137),
+    Detail.window => Rect.fromLTWH(scene.cabRight ? 0 : 158, 109, 202, 56),
+    Detail.baggage => const Rect.fromLTWH(80, 222, 262, 88),
     Detail.sign => const Rect.fromLTWH(0, 213, 106, 74),
     Detail.object => const Rect.fromLTWH(80, 222, 114, 88),
     Detail.sticker => const Rect.fromLTWH(222, 242, 92, 64),
@@ -130,7 +133,7 @@ class StationPainter extends CustomPainter {
           ..sign()
           ..object()
           ..caseAndSticker();
-      case Detail.train || Detail.cab:
+      case Detail.train || Detail.cab || Detail.locomotive || Detail.window:
         press.train();
       case Detail.birds:
         press.flock();
@@ -142,6 +145,10 @@ class StationPainter extends CustomPainter {
         press.object();
       case Detail.sticker:
         press.caseAndSticker();
+      case Detail.baggage:
+        press
+          ..object()
+          ..caseAndSticker();
     }
     press.frame(view);
     canvas.restore();
@@ -264,7 +271,12 @@ class _Station extends _Press {
       box(x + 4, 126, 32, 19, _paper, 2);
       canvas.save();
       canvas.translate(x, 0);
-      path('M6 145L20 126H28L14 145Z M19 145L32 126H35L22 145Z', _blue, 0);
+      if (scene.curtain == (scene.cabRight ? i : 3 - i)) {
+        box(4, 126, 32, 19, _orange, 2);
+        path('M5 139H35M20 140V144', null, 2);
+      } else {
+        path('M6 145L20 126H28L14 145Z M19 145L32 126H35L22 145Z', _blue, 0);
+      }
       canvas.restore();
     }
     path('M202 116V202M207 116V202M-3 155H202M-3 202H303L345 188', null, 1.6);

@@ -128,38 +128,63 @@ class _PracticePageState extends State<PracticePage> {
         ] else ...[
           const Caption('Сложность'),
           const SizedBox(height: 10),
-          Row(
-            spacing: 6,
-            children: [
-              for (var i = 1; i <= 3; i++)
-                Expanded(
-                  child: Semantics(
-                    selected: _level == i,
-                    child: OutlinedButton(
-                      onPressed: () => setState(() {
-                        _level = i;
-                        _case = 0;
-                      }),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 2),
-                        minimumSize: const Size(0, 48),
-                        side: const BorderSide(
-                          color: InkColors.ink,
-                          width: 1.5,
-                        ),
-                        backgroundColor: _level == i ? InkColors.ink : null,
-                        foregroundColor: _level == i
-                            ? InkColors.cream
-                            : InkColors.ink,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(4),
+          LayoutBuilder(
+            builder: (context, bounds) {
+              final stack =
+                  bounds.maxWidth <
+                  16 * MediaQuery.textScalerOf(context).scale(14);
+              return Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (var i = 1; i <= 3; i++)
+                    SizedBox(
+                      width: stack
+                          ? bounds.maxWidth
+                          : (bounds.maxWidth - 12) / 3,
+                      child: Semantics(
+                        selected: _level == i,
+                        child: OutlinedButton(
+                          onPressed: () => setState(() {
+                            _level = i;
+                            _case = 0;
+                          }),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 2),
+                            minimumSize: const Size(0, 48),
+                            side: const BorderSide(
+                              color: InkColors.ink,
+                              width: 1.5,
+                            ),
+                            backgroundColor: _level == i ? InkColors.ink : null,
+                            foregroundColor: _level == i
+                                ? InkColors.cream
+                                : InkColors.ink,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                          ),
+                          child: Text(['Легко', 'Средне', 'Сложно'][i - 1]),
                         ),
                       ),
-                      child: Text(['Легко', 'Средне', 'Сложно'][i - 1]),
                     ),
-                  ),
-                ),
-            ],
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: 10),
+          Semantics(
+            liveRegion: true,
+            child: Text(switch ((_track, _level)) {
+              (Track.memory, 1) => 'Три вопроса о крупных деталях.',
+              (Track.memory, 2) =>
+                'Пять вопросов. Запоминай и сочетания деталей.',
+              (Track.memory, _) =>
+                'Семь вопросов. Две пары деталей и мелкие приметы.',
+              (Track.logic, 1) => 'Один вопрос по схеме.',
+              (Track.logic, 2) => 'Один вопрос. Свяжи несколько условий.',
+              _ => 'Два вопроса по одной схеме. Разбор после обоих ответов.',
+            }, style: const TextStyle(fontSize: 14)),
           ),
         ],
         if (_track == Track.logic) ...[
@@ -219,7 +244,7 @@ class _PracticePageState extends State<PracticePage> {
         }),
         const SizedBox(height: 26),
         const Divider(color: InkColors.ink, thickness: 1.5),
-        const Caption('Архив  /  Выпуск № 01'),
+        const Caption('Архив  /  Логика  /  № 01'),
         TextButton.icon(
           style: TextButton.styleFrom(
             foregroundColor: InkColors.blue,

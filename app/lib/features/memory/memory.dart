@@ -45,9 +45,9 @@ class _MemoryExerciseState extends State<MemoryExercise> {
       Detail.birds => 'Попробуй не только сосчитать птиц, но и представить, как они расположены.',
       Detail.sign =>
         'Свяжи номер с местом: произнеси его про себя, глядя на столб.',
-      Detail.train || Detail.cab =>
-        'Соедини название поезда и положение кабины в одну короткую фразу.',
-      Detail.object || Detail.sticker =>
+      Detail.train || Detail.cab || Detail.locomotive => 'Собери приметы в одну фразу: цвет поезда, его название и сторона, где находится кабина.',
+      Detail.window => 'Считай окна от края кадра, а не от кабины: поезд может смотреть в любую сторону.',
+      Detail.object || Detail.sticker || Detail.baggage =>
         'Раздели две приметы багажа: что на чемодане, а что рядом с ним?',
     };
     return ExerciseScore(
@@ -88,13 +88,15 @@ class _MemoryExerciseState extends State<MemoryExercise> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              'Рассмотри перрон без спешки. Когда закроешь кадр, ответь по памяти на $total ${total == 3 ? 'вопроса' : 'вопросов'}.',
-            ),
+            Text(switch (_scene.level) {
+              1 => 'Рассмотри перрон. Затем закрой кадр и ответь по памяти на три вопроса.',
+              2 => 'Рассмотри перрон и закрой кадр. Впереди пять вопросов. Один из них — сразу о двух деталях.',
+              _ => 'Рассмотри перрон и закрой кадр. Впереди семь вопросов. Запоминай, какие детали были вместе.',
+            }),
             const SizedBox(height: 16),
             _poster(),
             const SizedBox(height: 12),
-            const Text('Кадр откроется снова после последнего ответа.'),
+            const Text('Кадр вернётся после последнего ответа.'),
           ],
         ),
       );
@@ -248,9 +250,17 @@ class _Evidence extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final answer = scene.answer(detail);
-    final large = MediaQuery.textScalerOf(context).scale(16) > 22;
+    final wide =
+        detail == Detail.locomotive ||
+        detail == Detail.baggage ||
+        detail == Detail.window;
+    final large = wide || MediaQuery.textScalerOf(context).scale(16) > 22;
     final crop = SizedBox(
-      width: large ? 124 : 98,
+      width: wide
+          ? 232
+          : large
+          ? 124
+          : 98,
       child: ExcludeSemantics(
         child: _Print(StationPainter(scene, detail: detail)),
       ),

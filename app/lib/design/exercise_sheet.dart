@@ -53,17 +53,18 @@ class ExerciseSheet extends StatelessWidget {
                           icon: const Icon(Icons.close),
                         ),
                         Expanded(
-                          child: Caption(
-                            '${session.daily ? '0${track.index + 1}/03  ' : ''}${track.label}',
+                          child: Wrap(
+                            spacing: 10,
+                            runSpacing: 4,
+                            alignment: WrapAlignment.spaceBetween,
+                            children: [
+                              Caption(
+                                '${session.daily ? '0${track.index + 1}/03 · ' : ''}${track.label}',
+                              ),
+                              if (status != null) Caption(status!),
+                            ],
                           ),
                         ),
-                        if (status != null)
-                          Flexible(
-                            child: Align(
-                              alignment: Alignment.centerRight,
-                              child: Caption(status!),
-                            ),
-                          ),
                       ],
                     ),
                     Divider(height: 1.5, thickness: 1.5, color: ink),

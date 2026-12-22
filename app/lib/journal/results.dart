@@ -47,19 +47,25 @@ class ResultsPage extends StatelessWidget {
             for (final (index, item) in edition.attempts.indexed)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Row(
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 12,
+                  runSpacing: 4,
                   children: [
-                    Expanded(
-                      child: Text(
-                        Track.values[index].label,
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
+                    Text(
+                      Track.values[index].label,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
-                    Caption('Ур. ${item.level}'),
-                    const SizedBox(width: 12),
-                    Text('${item.score.correct}/${item.score.total}'),
-                    const SizedBox(width: 16),
-                    Caption(clock(item.seconds)),
+                    Wrap(
+                      spacing: 12,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Caption('Ур. ${item.level}'),
+                        Text('${item.score.correct}/${item.score.total}'),
+                        Caption(clock(item.seconds)),
+                      ],
+                    ),
                   ],
                 ),
               ),

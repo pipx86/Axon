@@ -158,14 +158,17 @@ void main() {
     (tester) async {
       final store = _Progress();
       await open(tester, const Size(375, 667), ArmorController(store));
+      expect(find.text('ЗАДАЧА НА ЛОГИКУ'), findsOneWidget);
       expect(
         tester.getBottomLeft(find.byType(FilledButton)).dy,
         lessThanOrEqualTo(667),
       );
       await press(tester, 'Начать расследование');
       for (final zone in Zone.values) {
+        expect(find.text('ЛОГИКА · ВЫБОР'), findsOneWidget);
         await press(tester, zone.label);
         await press(tester, 'Проверить версию');
+        expect(find.text('ЛОГИКА · РАЗБОР'), findsOneWidget);
         expect(find.text(zone.verdict.toUpperCase()), findsOneWidget);
         expect(find.textContaining(zone.explanation), findsOneWidget);
         expect(store.completed, isFalse);

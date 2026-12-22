@@ -53,13 +53,45 @@ void main() {
           Detail.clock,
           Detail.birds,
           Detail.sticker,
+          Detail.baggage,
         });
         expect(fine, hasLength([0, 2, 3][level - 1]));
+        if (level >= 2) {
+          expect(details, containsAll([Detail.locomotive, Detail.sign]));
+        }
+        if (level == 3) {
+          expect(details, containsAll([Detail.baggage, Detail.window]));
+          expect(
+            scene.description,
+            contains(scene.answer(Detail.window).toLowerCase()),
+          );
+        }
         for (final question in scene.questions) {
           final options = question.options;
           expect(options.toSet(), hasLength(options.length));
           expect(options, contains(scene.answer(question.detail)));
-          expect(options.length, greaterThanOrEqualTo(2));
+          expect(
+            options.length,
+            level > 1
+                ? 4
+                : question.detail == Detail.cab
+                ? 2
+                : 3,
+          );
+          if (question.detail == Detail.locomotive) {
+            final color = scene.blue ? 'Синий' : 'Оранжевый';
+            final side = scene.cabRight ? 'справа' : 'слева';
+            expect(scene.answer(question.detail), '$color · $side');
+            expect(options.where((s) => s.startsWith(color)), hasLength(2));
+            expect(options.where((s) => s.endsWith(side)), hasLength(2));
+          }
+          if (question.detail == Detail.baggage) {
+            final object = scene.luggage.label;
+            final sticker = scene.sticker.label.toLowerCase();
+            expect(scene.answer(question.detail), '$object и $sticker');
+            expect(options.where((s) => s.startsWith(object)), hasLength(2));
+            expect(options.where((s) => s.endsWith(sticker)), hasLength(2));
+          }
           if (question.detail == Detail.clock) {
             for (final time in options) {
               expect(time, matches(RegExp(r'^([1-9]|1[0-2]):(00|15|45)$')));
@@ -71,7 +103,7 @@ void main() {
               ),
             );
           }
-          if (level == 3 && question.detail == Detail.sign) {
+          if (level >= 2 && question.detail == Detail.sign) {
             expect(
               options,
               contains('${scene.number % 10}${scene.number ~/ 10}'),

@@ -108,7 +108,7 @@ class _Page extends StatelessWidget {
                       spacing: 8,
                       runSpacing: 4,
                       children: [
-                        const Caption('Ловушки мышления'),
+                        const Caption('Задача на логику'),
                         Caption(
                           session != null
                               ? '2 мин'
@@ -138,7 +138,7 @@ class _Page extends StatelessWidget {
                     Padding(
                       padding: EdgeInsets.only(right: width * .055),
                       child: Text(
-                        'Самолёты вернулись с пробоинами. У тебя есть броня только для одной зоны.',
+                        'Самолёты вернулись с пробоинами. Брони хватит только на одну зону.',
                         style: TextStyle(
                           fontSize: (width * .0445).clamp(15.0, 19.0),
                         ),
@@ -165,7 +165,7 @@ class _Page extends StatelessWidget {
                       Headline('Что будем\nзащищать?', width * .107),
                       SizedBox(height: gap),
                       const Text(
-                        'Точки — попадания на вернувшихся самолётах. Все зоны обстреливали одинаково часто. Нажми на одну из них.',
+                        'Точки — пробоины на самолётах, которые вернулись. По условию во все зоны попадали одинаково часто. Выбери одну зону.',
                       ),
                       Expanded(
                         child: Container(

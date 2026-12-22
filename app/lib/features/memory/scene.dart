@@ -2,11 +2,14 @@ import 'dart:math';
 
 enum Detail {
   train('Как назывался поезд?', 'На борту'),
-  cab('С какой стороны была кабина?', 'Кабина поезда'),
-  sign('Какой номер был на столбе?', 'Табличка на столбе'),
-  object('Что было рядом с чемоданом?', 'Рядом с чемоданом'),
-  sticker('Что было на наклейке?', 'На чемодане'),
-  birds('Сколько птиц было в небе?', 'Птицы над поездом'),
+  cab('Где была кабина?', 'Кабина поезда'),
+  locomotive('Какого цвета поезд и где кабина?', 'Цвет и кабина'),
+  sign('Какой номер на табличке?', 'Табличка на столбе'),
+  object('Что было у чемодана?', 'Рядом с чемоданом'),
+  sticker('Что на наклейке?', 'На чемодане'),
+  baggage('Что было у чемодана и на наклейке?', 'Предмет и наклейка'),
+  window('В каком окне опущена штора?', 'Окно со шторой'),
+  birds('Сколько было птиц?', 'Птицы над поездом'),
   clock('Что показывали часы?', 'Вокзальные часы');
 
   const Detail(this.prompt, this.caption);
@@ -44,25 +47,43 @@ class StationScene {
     train = pick(_trains);
     cabRight = random.nextBool();
     blue = random.nextBool();
-    number = pick(level == 3 ? _pairs : _singles);
+    number = pick(level == 1 ? _singles : _pairs);
     luggage = pick(Luggage.values);
     sticker = pick(Sticker.values);
     birds = random.nextInt(4) + 1;
     // Leave a clear angle between the two hands, even on a narrow phone.
     hour = pick(level == 3 ? _quarterHours : _wholeHours);
     minute = level == 3 ? pick(const [15, 45]) : 0;
+    curtain = level == 3 ? random.nextInt(4) : null;
 
-    final foreground = [Detail.train, Detail.cab, Detail.sign, Detail.object]
-      ..shuffle(random);
-    final fine = [Detail.sticker, Detail.birds, Detail.clock]..shuffle(random);
-    final details = [
-      ...foreground.take(level == 3 ? 4 : 3),
-      ...fine.take(switch (level) {
-        1 => 0,
-        2 => 2,
-        _ => 3,
-      }),
-    ]..shuffle(random);
+    final details = switch (level) {
+      1 => ([
+        Detail.train,
+        Detail.cab,
+        Detail.sign,
+        Detail.object,
+      ]..shuffle(random)).take(3).toList(),
+      2 => [
+        Detail.locomotive,
+        Detail.sign,
+        random.nextBool() ? Detail.train : Detail.object,
+        ...([
+          Detail.sticker,
+          Detail.birds,
+          Detail.clock,
+        ]..shuffle(random)).take(2),
+      ],
+      3 => [
+        Detail.train,
+        Detail.locomotive,
+        Detail.sign,
+        Detail.window,
+        Detail.baggage,
+        Detail.birds,
+        Detail.clock,
+      ],
+      _ => throw RangeError.range(level, 1, 3, 'level'),
+    }..shuffle(random);
 
     questions = [
       for (final detail in details)
@@ -93,17 +114,35 @@ class StationScene {
   late final int birds;
   late final int hour;
   late final int minute;
+  // Count windows from the viewer's left, even for the mirrored locomotive.
+  late final int? curtain;
+  static const _windows = [
+    'Первое слева',
+    'Второе слева',
+    'Третье слева',
+    'Четвёртое слева',
+  ];
   late final List<Question> questions;
 
   String get description =>
       'Перрон в горах. Птиц в небе: $birds. На часах ${answer(Detail.clock)}. '
       '${blue ? 'Синий' : 'Оранжевый'} поезд «$train», кабина ${cabRight ? 'справа' : 'слева'}. '
+      '${curtain == null ? '' : 'Штора закрывает ${_windows[curtain!].toLowerCase()} окно вагона. '}'
       'На столбе номер $number. На чемодане наклейка: ${sticker.label.toLowerCase()}. '
       'Рядом с чемоданом ${luggage.label.toLowerCase()}.';
+
+  static String _trainView(bool blue, bool right) =>
+      '${blue ? 'Синий' : 'Оранжевый'} · ${right ? 'справа' : 'слева'}';
+
+  static String _bagView(Luggage item, Sticker mark) =>
+      '${item.label} и ${mark.label.toLowerCase()}';
 
   String answer(Detail detail) => switch (detail) {
     Detail.train => train,
     Detail.cab => cabRight ? 'Справа' : 'Слева',
+    Detail.locomotive => _trainView(blue, cabRight),
+    Detail.baggage => _bagView(luggage, sticker),
+    Detail.window => _windows[curtain!],
     Detail.sign => '$number',
     Detail.object => luggage.label,
     Detail.sticker => sticker.label,
@@ -112,24 +151,19 @@ class StationScene {
   };
 
   List<String> _choices(Detail detail, Random random) {
-    if (level == 3) {
-      switch (detail) {
-        case Detail.sign:
-          // Both pairs have their mirror: a reversed number gives no clue.
-          final start = _pairs.indexOf(number) ~/ 4 * 4;
-          return [for (final n in _pairs.skip(start).take(4)) '$n']
-            ..shuffle(random);
-        case Detail.clock:
-          // The two groups straddle twelve and six respectively.
-          final start = _quarterHours.indexOf(hour) ~/ 3 * 3;
-          final nearby = _quarterHours.sublist(start, start + 3)..remove(hour);
-          return [
-            for (final h in [hour, nearby[random.nextInt(nearby.length)]])
-              for (final m in [15, 45]) '$h:$m',
-          ]..shuffle(random);
-        default:
-          break;
-      }
+    if (detail == Detail.sign && level >= 2) {
+      // Include two reversible pairs: the mirror alone gives no clue.
+      final start = _pairs.indexOf(number) ~/ 4 * 4;
+      return [for (final n in _pairs.skip(start).take(4)) '$n']
+        ..shuffle(random);
+    }
+    if (detail == Detail.clock && level == 3) {
+      final start = _quarterHours.indexOf(hour) ~/ 3 * 3;
+      final nearby = _quarterHours.sublist(start, start + 3)..remove(hour);
+      return [
+        for (final h in [hour, nearby[random.nextInt(nearby.length)]])
+          for (final m in [15, 45]) '$h:$m',
+      ]..shuffle(random);
     }
     final pool = switch (detail) {
       Detail.train => [..._trains],
@@ -139,12 +173,30 @@ class StationScene {
       Detail.birds => ['1', '2', '3', '4'],
       Detail.clock => [for (final h in _wholeHours) '$h:00'],
       Detail.cab => const ['Слева', 'Справа'],
+      Detail.locomotive => [
+        for (final color in [true, false])
+          for (final side in [true, false]) _trainView(color, side),
+      ],
+      Detail.window => [..._windows],
+      Detail.baggage => _bagOptions(random),
     };
     if (detail == Detail.cab) return pool;
+    if (pool.length == 4 && level > 1) return pool..shuffle(random);
     final correct = answer(detail);
     pool
       ..remove(correct)
       ..shuffle(random);
-    return [correct, ...pool.take(level == 3 ? 3 : 2)]..shuffle(random);
+    return [correct, ...pool.take(level == 1 ? 2 : 3)]..shuffle(random);
+  }
+
+  List<String> _bagOptions(Random random) {
+    // Every object and sticker occurs twice: both observations matter.
+    final items = Luggage.values.where((item) => item != luggage).toList();
+    final marks = Sticker.values.where((mark) => mark != sticker).toList();
+    final otherMark = marks[random.nextInt(marks.length)];
+    return [
+      for (final item in [luggage, items[random.nextInt(items.length)]])
+        for (final mark in [sticker, otherMark]) _bagView(item, mark),
+    ];
   }
 }

@@ -34,6 +34,7 @@ class LogicExercise extends StatefulWidget {
 
 class _LogicExerciseState extends State<LogicExercise> {
   int? _choice;
+  int? _firstChoice;
   bool _checked = false;
   bool _finished = false;
 
@@ -48,14 +49,29 @@ class _LogicExerciseState extends State<LogicExercise> {
     setState(() => _choice = index);
   }
 
+  void _confirm() {
+    if (_choice == null || _checked) return;
+    setState(() {
+      if (_story.twist != null && _firstChoice == null) {
+        _firstChoice = _choice;
+        _choice = null;
+      } else {
+        _checked = true;
+      }
+    });
+  }
+
   void _finish() {
     if (_finished) return;
     setState(() => _finished = true);
+    final story = _story;
+    final twist = story.twist;
+    final firstRight = story.answer == (_firstChoice ?? _choice);
     widget.session.onComplete(
       ExerciseScore(
-        correct: _story.answer == _choice ? 1 : 0,
-        total: 1,
-        insight: _story.takeaway,
+        correct: (firstRight ? 1 : 0) + (twist?.answer == _choice ? 1 : 0),
+        total: twist == null ? 1 : 2,
+        insight: story.takeaway,
       ),
     );
   }
@@ -64,8 +80,9 @@ class _LogicExerciseState extends State<LogicExercise> {
   Widget build(BuildContext context) {
     final story = _story;
     final session = widget.session;
+    final twist = story.twist;
     if (_checked) {
-      final choice = _choice!;
+      final choice = _firstChoice ?? _choice!;
       return ExerciseSheet(
         session: session,
         title: story.headline,
@@ -75,6 +92,13 @@ class _LogicExerciseState extends State<LogicExercise> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (twist != null) ...[
+              Text(
+                story.question,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 6),
+            ],
             Caption(
               choice == story.answer
                   ? 'Верно · версия ${_letters[choice]}'
@@ -99,6 +123,34 @@ class _LogicExerciseState extends State<LogicExercise> {
             ),
             const SizedBox(height: 7),
             Text(story.proof),
+            if (twist != null) ...[
+              const Divider(height: 28, thickness: 1.5, color: InkColors.ink),
+              Text(
+                twist.question,
+                style: const TextStyle(
+                  fontSize: 22,
+                  height: 1.15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Caption(
+                _choice == twist.answer
+                    ? 'Верно · второй шаг'
+                    : 'Не совсем · второй шаг',
+              ),
+              if (_choice != twist.answer)
+                Text('Твой ответ: ${twist.options[_choice!].label}'),
+              const SizedBox(height: 6),
+              Text(twist.options[_choice!].feedback),
+              const SizedBox(height: 10),
+              Text(
+                'Ответ: ${twist.options[twist.answer].label}',
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 6),
+              Text(twist.proof),
+            ],
             const Divider(height: 28, thickness: 1.5, color: InkColors.ink),
             Text(
               story.takeaway,
@@ -114,24 +166,31 @@ class _LogicExerciseState extends State<LogicExercise> {
       );
     }
 
+    final followUp = _firstChoice == null ? null : twist;
+    final options = followUp?.options ?? story.options;
+    final continues = twist != null && followUp == null;
     return ExerciseSheet(
       session: session,
-      title: story.question,
-      status: 'Твой выбор',
+      title: followUp?.question ?? story.question,
+      status: twist == null ? 'Твой выбор' : 'Шаг ${continues ? 1 : 2}/2',
       action: IssueAction(
-        'Проверить версию',
-        _choice == null ? null : () => setState(() => _checked = true),
+        continues ? 'Ко второму вопросу' : 'Проверить версию',
+        _choice == null ? null : _confirm,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(story.setup),
-          _Evidence(story: story, selection: _choice, onSelect: _select),
-          for (var i = 0; i < story.options.length; i++) ...[
+          Text(followUp?.setup ?? story.setup),
+          _Evidence(
+            story: story,
+            selection: followUp == null ? _choice : null,
+            onSelect: followUp == null ? _select : null,
+          ),
+          for (var i = 0; i < options.length; i++) ...[
             if (i != 0) const SizedBox(height: 6),
             _Option(
               index: i,
-              label: story.options[i].label,
+              label: options[i].label,
               selected: _choice == i,
               onPressed: () => _select(i),
             ),
@@ -190,11 +249,12 @@ class _Option extends StatelessWidget {
           ),
           const SizedBox(width: 14),
           Expanded(child: Text(label)),
-          if (selected)
-            const Padding(
-              padding: EdgeInsets.only(left: 6),
-              child: Icon(Icons.check, size: 19, color: InkColors.cream),
-            ),
+          SizedBox(
+            width: 25,
+            child: selected
+                ? const Icon(Icons.check, size: 19, color: InkColors.cream)
+                : null,
+          ),
         ],
       ),
     ),
@@ -214,10 +274,38 @@ class _Evidence extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final reveal = onSelect == null;
+    // A follow-up still needs the original evidence, without the solution
+    // or the first question's tap targets.
+    final reveal = onSelect == null && selection != null;
     final linked = story.scene.linked;
     final labels = reveal ? story.findings : story.clues;
     final lettered = linked && labels.length == _letters.length;
+    final stacked =
+        MediaQuery.textScalerOf(context).scale(13) > 18 &&
+        labels.any((label) => label.length > 7);
+    Widget labelAt(int i) {
+      final label = Text(
+        lettered ? '${_letters[i]} · ${labels[i]}' : labels[i],
+        textAlign: stacked ? TextAlign.left : TextAlign.center,
+        style: TextStyle(
+          fontFamily: 'IBM Plex Mono',
+          fontSize: 13,
+          height: 1.25,
+          fontWeight: FontWeight.w700,
+          color: reveal ? InkColors.ink : InkColors.blue,
+        ),
+      );
+      if (!linked || onSelect == null) return label;
+      return MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => onSelect!(i),
+          child: label,
+        ),
+      );
+    }
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 14),
       child: Semantics(
@@ -242,34 +330,33 @@ class _Evidence extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 6),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (var i = 0; i < labels.length; i++)
-                      Expanded(
-                        child: Text(
-                          lettered
-                              ? '${_letters[i]} · ${labels[i]}'
-                              : labels[i],
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontFamily: 'IBM Plex Mono',
-                            fontSize: 13,
-                            height: 1.18,
-                            fontWeight: FontWeight.w700,
-                            color: reveal ? InkColors.ink : InkColors.blue,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
+                if (stacked)
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 6,
+                    children: [
+                      for (var i = 0; i < labels.length; i++) labelAt(i),
+                    ],
+                  )
+                else
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (var i = 0; i < labels.length; i++)
+                        Expanded(child: labelAt(i)),
+                    ],
+                  ),
               ],
             ),
-            if (linked && !reveal)
-              Positioned.fill(
-                child: Align(
-                  alignment: Alignment.bottomCenter,
+            if (linked && onSelect != null)
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: AspectRatio(
+                  aspectRatio: 324 / 132,
                   child: FractionallySizedBox(
+                    alignment: Alignment.bottomCenter,
                     heightFactor: story.scene == _Scene.rails ? .5 : 1,
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.stretch,

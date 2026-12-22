@@ -332,7 +332,7 @@ void main() {
       await press(tester, find.text('Не раскрывать'));
       expect(find.byType(TrainingRun), findsNothing);
       await press(tester, find.text('Средне'));
-      expect(find.text('ГДЕ ЧАЩЕ БРАК?'), findsOneWidget);
+      expect(find.text('ГДЕ ДОЛЯ БРАКА ВЫШЕ?'), findsOneWidget);
       await press(tester, find.text('Легко'));
       await press(tester, find.text('Начать: логика'));
       expect(find.text('ЭТО ДЕЛО ДНЯ'), findsOneWidget);

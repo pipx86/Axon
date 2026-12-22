@@ -100,7 +100,9 @@ class Masthead extends StatelessWidget {
                   alignment: Alignment.centerLeft,
                   icon: const Icon(Icons.arrow_back),
                 ),
-                Flexible(child: Caption(reveal ? 'Разбор' : 'Твой выбор')),
+                Flexible(
+                  child: Caption(reveal ? 'Логика · Разбор' : 'Логика · Выбор'),
+                ),
                 Semantics(
                   label: reveal ? 'Шаг 2 из 2' : 'Шаг 1 из 2',
                   child: Row(
