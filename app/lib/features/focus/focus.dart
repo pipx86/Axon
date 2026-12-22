@@ -1,188 +1,296 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../design/exercise_sheet.dart';
 import '../../design/journal.dart';
 import '../../design/palette.dart';
+import '../../design/paper.dart';
 import '../../design/sound.dart';
-import '../../training/exercise.dart';
+import '../../design/wordmark.dart';
 import 'album.dart';
 import 'stamp_art.dart';
 
-class FocusExercise extends StatefulWidget {
-  const FocusExercise({super.key, required this.session});
+enum FocusPace {
+  easy('Лёгкий', 7, Motif.mill, Motif.lighthouse),
+  medium('Средний', 5, Motif.whale, Motif.yacht),
+  hard('Сложный', 3, Motif.saturn, Motif.rocket);
 
-  final ExerciseSession session;
+  const FocusPace(this.label, this.seconds, this.left, this.right);
 
-  @override
-  State<FocusExercise> createState() => _FocusExerciseState();
+  final String label;
+  final int seconds;
+  final Motif left;
+  final Motif right;
+
+  int get level => index + 1;
+  String get duration => '$seconds ${seconds == 3 ? 'секунды' : 'секунд'}';
 }
 
-enum _View { study, copy, compare, review, finished }
+class FocusLevels extends StatelessWidget {
+  const FocusLevels({super.key, required this.value, required this.onChanged});
 
-class _FocusExerciseState extends State<FocusExercise> {
-  late final _album = generateAlbum(
-    seed: widget.session.seed,
-    level: widget.session.level,
-  );
-  int _index = 0;
-  int _correct = 0;
-  _View _view = _View.study;
-  late int _choice;
-
-  AlbumRound get _round => _album[_index];
-  bool get _last => _index == _album.length - 1;
-
-  void _answer(int choice) {
-    if (_view != _View.copy) return;
-    JournalSound.press.play();
-    setState(() {
-      _choice = choice;
-      if (choice == _round.target) _correct++;
-      _view = _View.review;
-    });
-  }
-
-  void _advance(_View from) {
-    // Two taps can arrive before the first one has rebuilt the sheet.
-    if (_view != from) return;
-    switch (from) {
-      case _View.study:
-      case _View.compare:
-        setState(() => _view = _View.copy);
-      case _View.copy:
-        setState(() => _view = _View.compare);
-      case _View.review:
-        if (_last) {
-          setState(() => _view = _View.finished);
-          widget.session.onComplete(
-            ExerciseScore(
-              correct: _correct,
-              total: _album.length,
-              insight: _correct == _album.length
-                  ? 'Все подмены найдены с первого раза: изменилась лишь одна деталь на каждом листе.'
-                  : 'Сверяй марки по рядам: сначала силуэт, потом число и форму деталей.',
-            ),
-          );
-        } else {
-          setState(() {
-            _index++;
-            _view = _View.study;
-          });
-        }
-      case _View.finished:
-        return;
-    }
-  }
+  final FocusPace value;
+  final ValueChanged<FocusPace> onChanged;
 
   @override
-  Widget build(BuildContext context) {
-    final view = _view;
-    final review = view == _View.review || view == _View.finished;
-    final label = switch (view) {
-      _View.study => 'Показать копию',
-      _View.copy => 'Сверить с оригиналом',
-      _View.compare => 'Вернуться к копии',
-      _View.review ||
-      _View.finished => _last ? widget.session.finishLabel : 'Следующий лист',
-    };
-    return ExerciseSheet(
-      key: ValueKey((_index, review)),
-      session: widget.session,
-      status: 'Лист ${_index + 1} / ${_album.length}',
-      title: !review
-          ? 'Найди подмену'
-          : _choice == _round.target
-          ? 'Верно!'
-          : 'Подмена здесь',
-      background: review ? InkColors.orange : InkColors.cream,
-      action: IssueAction(
-        label,
-        view == _View.finished ? null : () => _advance(view),
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        spacing: 10,
+        runSpacing: 4,
+        children: [Caption('Сложность'), Caption('На запоминание')],
       ),
-      child: review
-          ? _Review(
-              round: _round,
-              choice: _choice,
-              result: _last
-                  ? 'С первого раза: $_correct из ${_album.length}'
-                  : null,
-            )
-          : _SheetOfStamps(round: _round, view: view, onAnswer: _answer),
-    );
-  }
-}
+      const SizedBox(height: 8),
+      const Divider(height: 2, thickness: 1.5, color: InkColors.ink),
+      for (final pace in FocusPace.values) ...[
+        _option(pace),
+        const Divider(height: 1, thickness: 1, color: InkColors.ink),
+      ],
+    ],
+  );
 
-class _SheetOfStamps extends StatelessWidget {
-  const _SheetOfStamps({
-    required this.round,
-    required this.view,
-    required this.onAnswer,
-  });
+  Widget _option(FocusPace pace) {
+    final active = pace == value;
+    final color = active ? InkColors.blue : InkColors.ink;
+    void select() {
+      if (active) return;
+      JournalSound.press.play();
+      onChanged(pace);
+    }
 
-  final AlbumRound round;
-  final _View view;
-  final ValueChanged<int> onAnswer;
-
-  @override
-  Widget build(BuildContext context) {
-    final copy = view == _View.copy;
-    final count = round.original.length;
-    final columns = count == 4 ? 2 : 3;
-    // Keep both prints registered, even when instructions wrap. Only the
-    // first swap fades the entire sheet in, not just the changed drawing.
-    final fade = copy && !MediaQuery.disableAnimationsOf(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const Text(
-          'Рассмотри марки. На копии нажми на ту, где изменилась деталь.',
-        ),
-        const SizedBox(height: 16),
-        Row(
-          children: [
-            Flexible(
-              child: Semantics(
-                liveRegion: true,
-                child: Caption(copy ? 'Копия' : 'Оригинал'),
+    return Semantics(
+      checked: active,
+      inMutuallyExclusiveGroup: true,
+      label: '${pace.label}, ${pace.duration} на запоминание',
+      excludeSemantics: true,
+      onTap: select,
+      child: InkWell(
+        onTap: select,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Row(
+            children: [
+              Icon(
+                active ? Icons.check_circle : Icons.radio_button_unchecked,
+                color: color,
+                size: 22,
               ),
-            ),
-            const SizedBox(width: 10),
-            const Expanded(
-              child: Divider(color: InkColors.ink, thickness: 1.5),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        TweenAnimationBuilder<double>(
-          key: ValueKey(view == _View.study),
-          tween: Tween(begin: fade ? 0 : 1, end: 1),
-          duration: fade ? const Duration(milliseconds: 220) : Duration.zero,
-          curve: Curves.easeIn,
-          builder: (_, opacity, child) =>
-              Opacity(opacity: opacity, child: child),
-          child: RepaintBoundary(
-            child: Column(
-              children: [
-                for (var start = 0; start < count; start += columns)
-                  Row(
-                    children: [
-                      for (var i = start; i < start + columns; i++)
-                        Expanded(
-                          child: StampTile(
-                            index: i,
-                            stamp: copy ? round.copyAt(i) : round.original[i],
-                            onPressed: copy ? () => onAnswer(i) : null,
-                          ),
-                        ),
-                    ],
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  pace.label,
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: color,
                   ),
-              ],
-            ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  pace.duration,
+                  textAlign: TextAlign.end,
+                  style: TextStyle(
+                    fontFamily: 'IBM Plex Mono',
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: color,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
-      ],
+      ),
     );
   }
+}
+
+class FocusStart extends StatefulWidget {
+  const FocusStart({
+    super.key,
+    required this.initial,
+    required this.onStart,
+    this.onExit,
+  });
+
+  final FocusPace initial;
+  final ValueChanged<FocusPace> onStart;
+  final VoidCallback? onExit;
+
+  @override
+  State<FocusStart> createState() => _FocusStartState();
+}
+
+class _FocusStartState extends State<FocusStart> {
+  late FocusPace _pace = widget.initial;
+
+  @override
+  Widget build(BuildContext context) => FocusPage(
+    heading: widget.onExit == null ? 'Внимание / Проба' : '01 / Внимание',
+    onExit: widget.onExit,
+    action: IssueAction('Начать', () => widget.onStart(_pace)),
+    child: LayoutBuilder(
+      builder: (context, bounds) {
+        final short = bounds.maxHeight < 515;
+        final gap = short ? 10.0 : 16.0;
+        return SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Headline('Найди подмену', short ? 32 : 40),
+              SizedBox(height: gap),
+              const Text(
+                'Запомни четыре марки. Когда они вернутся, найди изменённую. Три раунда в одном темпе.',
+              ),
+              SizedBox(height: gap),
+              _Poster(
+                pace: _pace,
+                height: (bounds.maxHeight - (short ? 318 : 370)).clamp(
+                  74.0,
+                  bounds.maxWidth * .6,
+                ),
+              ),
+              SizedBox(height: gap),
+              FocusLevels(
+                value: _pace,
+                onChanged: (pace) => setState(() => _pace = pace),
+              ),
+            ],
+          ),
+        );
+      },
+    ),
+  );
+}
+
+class _Poster extends StatelessWidget {
+  const _Poster({required this.pace, required this.height});
+
+  final FocusPace pace;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 220);
+    return ExcludeSemantics(
+      child: SizedBox(
+        height: height,
+        child: ColoredBox(
+          color: InkColors.blue,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Positioned.fill(
+                top: -height * .18,
+                bottom: -height * .18,
+                child: AnimatedAlign(
+                  alignment: Alignment(.96 - pace.index * .9, 0),
+                  duration: duration,
+                  curve: Curves.easeOutCubic,
+                  child: const AspectRatio(
+                    aspectRatio: 1,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: InkColors.orange,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              for (final (i, motif) in [pace.left, pace.right].indexed)
+                Transform.translate(
+                  offset: Offset(height * (i == 0 ? -.38 : .38), 0),
+                  child: AnimatedRotation(
+                    duration: duration,
+                    curve: Curves.easeOutCubic,
+                    turns: (i == 0 ? -1 : 1) * (.023 + .009 * pace.index),
+                    child: SizedBox.square(
+                      dimension: height * .92,
+                      child: StampTile(
+                        index: i,
+                        stamp: (motif: motif, large: false, small: true),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class FocusPage extends StatelessWidget {
+  const FocusPage({
+    super.key,
+    required this.heading,
+    required this.child,
+    this.onExit,
+    this.exitLabel = 'Выйти из задания',
+    this.action,
+  });
+
+  final String heading;
+  final Widget child;
+  final VoidCallback? onExit;
+  final String exitLabel;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) => Paper(
+    background: InkColors.cream,
+    child: LayoutBuilder(
+      builder: (context, bounds) {
+        final width = bounds.maxWidth;
+        final gap = bounds.maxHeight < 650 ? 12.0 : 20.0;
+        return Padding(
+          padding: EdgeInsets.fromLTRB(width * .052, 6, width * .052, gap),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  ColorFiltered(
+                    colorFilter: const ColorFilter.mode(
+                      InkColors.blue,
+                      BlendMode.srcIn,
+                    ),
+                    child: Wordmark(width: width * .23),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: Caption(heading),
+                    ),
+                  ),
+                  if (onExit != null)
+                    IconButton(
+                      tooltip: exitLabel,
+                      color: InkColors.ink,
+                      onPressed: onExit,
+                      icon: const Icon(Icons.close),
+                    )
+                  else
+                    const SizedBox(height: 48),
+                ],
+              ),
+              const Divider(height: 2, thickness: 1.5, color: InkColors.ink),
+              SizedBox(height: gap),
+              Expanded(child: child),
+              if (action != null) ...[SizedBox(height: gap), action!],
+            ],
+          ),
+        );
+      },
+    ),
+  );
 }
 
 class StampTile extends StatelessWidget {
@@ -231,73 +339,6 @@ class StampTile extends StatelessWidget {
                 child: SizedBox.expand(child: art),
               ),
       ),
-    );
-  }
-}
-
-class _Review extends StatelessWidget {
-  const _Review({
-    required this.round,
-    required this.choice,
-    required this.result,
-  });
-
-  final AlbumRound round;
-  final int choice;
-  final String? result;
-
-  @override
-  Widget build(BuildContext context) {
-    final before = round.original[round.target];
-    final chosen = round.original[choice].motif.title;
-    Widget example(String label, Stamp stamp) => Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Caption(label),
-          const SizedBox(height: 6),
-          AspectRatio(
-            aspectRatio: 1,
-            child: CustomPaint(painter: StampArt(stamp, round.target + 1)),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            round.difference(stamp),
-            style: const TextStyle(fontWeight: FontWeight.w700),
-          ),
-        ],
-      ),
-    );
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (choice != round.target) ...[
-          Text('Твой выбор — «$chosen». На этой марке всё как в оригинале.'),
-          const SizedBox(height: 16),
-        ],
-        Text(
-          'Марка № ${round.target + 1} · ${before.motif.title}',
-          style: const TextStyle(
-            fontWeight: FontWeight.w700,
-            fontSize: 21,
-            height: 1.15,
-          ),
-        ),
-        const Divider(height: 24, thickness: 1.5, color: InkColors.ink),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 12,
-          children: [
-            example('Было', before),
-            example('Стало', round.replacement),
-          ],
-        ),
-        if (result != null) ...[
-          const Divider(height: 32, thickness: 1.5, color: InkColors.ink),
-          Caption(result!),
-        ],
-      ],
     );
   }
 }

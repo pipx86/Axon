@@ -55,6 +55,8 @@ class ResultsPage extends StatelessWidget {
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),
+                    Caption('Ур. ${item.level}'),
+                    const SizedBox(width: 12),
                     Text('${item.score.correct}/${item.score.total}'),
                     const SizedBox(width: 16),
                     Caption(clock(item.seconds)),

@@ -35,7 +35,11 @@ void main() {
     }
   });
 
-  Future<void> start(WidgetTester tester, {bool reduced = false}) async {
+  Future<void> start(
+    WidgetTester tester, {
+    bool reduced = false,
+    String level = 'Лёгкий',
+  }) async {
     tester.view.physicalSize = reduced
         ? const Size(320, 568)
         : const Size(390, 844);
@@ -51,7 +55,12 @@ void main() {
         tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
       );
     }
-    await tester.pumpWidget(const MaterialApp(home: TimedFocus()));
+    await tester.pumpWidget(const MaterialApp(home: TimedFocus.preview()));
+    await tester.pumpAndSettle();
+    final selected = find.text(level);
+    await tester.ensureVisible(selected);
+    await tester.pumpAndSettle();
+    await tester.tap(selected);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Начать'));
     await tester.pump();
@@ -61,13 +70,17 @@ void main() {
   List<Stamp> printAt(WidgetTester tester) =>
       tester.widgetList<StampTile>(tiles).map((w) => w.stamp).toList();
 
-  for (final reduced in [false, true]) {
+  for (final (level, seconds, reduced) in [
+    ('Лёгкий', 7, false),
+    ('Средний', 5, false),
+    ('Сложный', 3, true),
+  ]) {
     testWidgets(
-      'Timed rounds, untimed answers, review and replay (reduced: $reduced)',
+      '$level: same pace for all rounds, untimed answers, review and replay',
       (tester) async {
-        await start(tester, reduced: reduced);
+        await start(tester, reduced: reduced, level: level);
         final pos = tester.getCenter(tiles.first);
-        for (final (i, seconds) in [6, 4, 3].indexed) {
+        for (var i = 0; i < 3; i++) {
           expect(find.text('ЗАПОМНИ МАРКИ'), findsOneWidget);
           final before = printAt(tester);
           await tester.tapAt(pos);
@@ -115,6 +128,13 @@ void main() {
         await tester.pump();
         expect(find.text('01 / 03'), findsOneWidget);
         expect(find.text('ЗАПОМНИ МАРКИ'), findsOneWidget);
+        await tester.pump(Duration(seconds: seconds - 1));
+        expect(find.text('ЗАПОМНИ МАРКИ'), findsOneWidget);
+        await tester.pump(const Duration(seconds: 2));
+        expect(
+          tester.widgetList<StampTile>(tiles).every((t) => t.onPressed != null),
+          isTrue,
+        );
         await tester.tap(find.byTooltip('На обложку'));
         await tester.pumpAndSettle();
         expect(find.text('Начать'), findsOneWidget);
@@ -126,7 +146,7 @@ void main() {
     tester,
   ) async {
     await start(tester);
-    await tester.pump(const Duration(seconds: 4));
+    await tester.pump(const Duration(seconds: 5));
     final before = printAt(tester);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
     await tester.pump(const Duration(minutes: 5));

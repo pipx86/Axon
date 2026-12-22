@@ -4,29 +4,35 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../design/journal.dart';
 import '../../design/palette.dart';
-import '../../design/paper.dart';
 import '../../design/sound.dart';
-import '../../design/wordmark.dart';
+import '../../training/exercise.dart';
 import 'album.dart';
 import 'focus.dart';
 
 class TimedFocus extends StatefulWidget {
-  const TimedFocus({super.key});
+  const TimedFocus({super.key, required ExerciseSession this.session});
+  const TimedFocus.preview({super.key}) : session = null;
+
+  final ExerciseSession? session;
 
   @override
   State<TimedFocus> createState() => _TimedFocusState();
 }
 
 class _TimedFocusState extends State<TimedFocus> {
-  static const _seconds = [6, 4, 3];
-  List<AlbumRound>? _album;
+  late FocusPace _pace = FocusPace.values[(widget.session?.level ?? 1) - 1];
+  late List<AlbumRound>? _album = widget.session == null
+      ? null
+      : generateTimedAlbum(widget.session!.seed);
+  bool _finished = false;
   int _index = 0;
   int _score = 0;
   int? _choice;
 
-  void _start() {
+  void _preview(FocusPace pace) {
     if (_album != null && _choice == null) return;
     setState(() {
+      _pace = pace;
       _album = generateTimedAlbum(Random().nextInt(1 << 31));
       _index = _score = 0;
       _choice = null;
@@ -43,164 +49,64 @@ class _TimedFocusState extends State<TimedFocus> {
   }
 
   void _next() {
-    if (_choice == null || _album == null) return;
-    setState(() {
-      _choice = null;
-      _index++;
-    });
+    final album = _album;
+    if (_finished || _choice == null || album == null) return;
+    if (_index < album.length - 1) {
+      setState(() {
+        _choice = null;
+        _index++;
+      });
+      return;
+    }
+    final session = widget.session;
+    if (session == null) {
+      _preview(_pace);
+      return;
+    }
+    _finished = true;
+    session.onComplete(
+      ExerciseScore(
+        correct: _score,
+        total: album.length,
+        insight: _score == album.length
+            ? 'Все подмены найдены с первого раза.'
+            : 'Запоминай марки по рядам: сначала силуэт, потом число и форму деталей.',
+      ),
+    );
   }
 
   @override
-  Widget build(BuildContext context) => Paper(
-    background: InkColors.cream,
-    child: LayoutBuilder(
-      builder: (context, bounds) {
-        final width = bounds.maxWidth;
-        final gap = bounds.maxHeight < 650 ? 12.0 : 20.0;
-        final round = _album?[_index];
-        final last = _index == _seconds.length - 1;
-        return Padding(
-          padding: EdgeInsets.fromLTRB(width * .052, 6, width * .052, gap),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  ColorFiltered(
-                    colorFilter: const ColorFilter.mode(
-                      InkColors.blue,
-                      BlendMode.srcIn,
-                    ),
-                    child: Wordmark(width: width * .23),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Align(
-                      alignment: Alignment.centerRight,
-                      child: Caption(
-                        round == null
-                            ? 'Внимание / Проба'
-                            : '0${_index + 1} / 03',
-                      ),
-                    ),
-                  ),
-                  if (round != null)
-                    IconButton(
-                      tooltip: 'На обложку',
-                      color: InkColors.ink,
-                      onPressed: () => setState(() => _album = null),
-                      icon: const Icon(Icons.close),
-                    )
-                  else
-                    const SizedBox(height: 48),
-                ],
-              ),
-              const Divider(height: 2, thickness: 1.5, color: InkColors.ink),
-              SizedBox(height: gap),
-              if (round != null && _choice == null)
-                Expanded(
-                  child: _TimedSheet(
-                    round: round,
-                    seconds: _seconds[_index],
-                    onAnswer: _answer,
-                  ),
-                )
-              else ...[
-                Expanded(
-                  child: SingleChildScrollView(
-                    key: ValueKey(round),
-                    child: round == null
-                        ? const _Introduction()
-                        : _Comparison(
-                            round: round,
-                            choice: _choice!,
-                            score: last ? _score : null,
-                          ),
-                  ),
-                ),
-                SizedBox(height: gap),
-                if (round == null)
-                  IssueAction('Начать', _start)
-                else if (last)
-                  IssueAction('Сыграть ещё раз', _start)
-                else
-                  IssueAction(
-                    _index == 0 ? 'Второй раунд' : 'Третий раунд',
-                    _next,
-                  ),
-              ],
-            ],
-          ),
-        );
-      },
-    ),
-  );
-}
-
-class _Introduction extends StatelessWidget {
-  const _Introduction();
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      const Headline('Найди подмену', 40),
-      const SizedBox(height: 14),
-      const Text(
-        'Запомни четыре марки. Они на миг исчезнут. Когда вернутся, выбери ту, где изменилась одна деталь.',
-      ),
-      const SizedBox(height: 20),
-      ExcludeSemantics(
-        child: AspectRatio(
-          aspectRatio: 1.8,
-          child: ColoredBox(
-            color: InkColors.blue,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                const Positioned.fill(
-                  right: -40,
-                  top: -40,
-                  child: Align(
-                    alignment: Alignment.topRight,
-                    child: AspectRatio(
-                      aspectRatio: 1,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: InkColors.orange,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                Row(
-                  children: [
-                    for (final (i, motif) in [
-                      Motif.mill,
-                      Motif.lighthouse,
-                    ].indexed)
-                      Expanded(
-                        child: Transform.translate(
-                          offset: Offset(i == 0 ? 12 : -12, 0),
-                          child: Transform.rotate(
-                            angle: i == 0 ? -.2 : .18,
-                            child: StampTile(
-                              index: i,
-                              stamp: (motif: motif, large: false, small: true),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ],
+  Widget build(BuildContext context) {
+    final album = _album;
+    if (album == null) return FocusStart(initial: _pace, onStart: _preview);
+    final session = widget.session;
+    final round = album[_index];
+    final last = _index == album.length - 1;
+    return FocusPage(
+      heading: '0${_index + 1} / 03',
+      onExit: session?.onExit ?? () => setState(() => _album = null),
+      exitLabel: session == null ? 'На обложку' : 'Выйти из задания',
+      action: _choice == null
+          ? null
+          : IssueAction(
+              last
+                  ? session?.finishLabel ?? 'Сыграть ещё раз'
+                  : _index == 0
+                  ? 'Второй раунд'
+                  : 'Третий раунд',
+              _next,
             ),
-          ),
-        ),
-      ),
-    ],
-  );
+      child: _choice == null
+          ? _TimedSheet(round: round, seconds: _pace.seconds, onAnswer: _answer)
+          : SingleChildScrollView(
+              child: _Comparison(
+                round: round,
+                choice: _choice!,
+                score: last ? _score : null,
+              ),
+            ),
+    );
+  }
 }
 
 class _Comparison extends StatelessWidget {

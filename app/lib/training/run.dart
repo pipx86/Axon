@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../features/armor/armor.dart';
 import '../features/armor/issue.dart';
 import '../features/focus/focus.dart';
+import '../features/focus/timed_focus.dart';
 import '../features/logic/logic.dart';
 import '../features/memory/memory.dart';
 import '../journal/results.dart';
@@ -41,7 +42,11 @@ class _TrainingRunState extends State<TrainingRun> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _prepare();
+    // Time the exercise, not the daily pace selection.
+    final edition = widget.log?.edition(widget.day!);
+    if (edition == null || (!edition.complete && edition.attempts.isNotEmpty)) {
+      _prepare();
+    }
   }
 
   @override
@@ -60,13 +65,13 @@ class _TrainingRunState extends State<TrainingRun> with WidgetsBindingObserver {
     }
   }
 
-  void _prepare() {
+  void _prepare({int? focusLevel}) {
     final practice = widget.practice;
     final log = widget.log;
     final day = widget.day;
     final track =
         practice?.track ?? Track.values[log!.edition(day!).attempts.length];
-    final level = practice?.level ?? log!.levelFor(track, day!);
+    final level = practice?.level ?? focusLevel ?? log!.levelFor(track, day!);
     final seed =
         practice?.seed ??
         (track == Track.logic ? log!.investigationSeed(day!, level) : day);
@@ -110,9 +115,22 @@ class _TrainingRunState extends State<TrainingRun> with WidgetsBindingObserver {
         attempt: _practiceResult!,
       );
     }
-    if (session == null) return ResultsPage(log: widget.log!, day: widget.day!);
+    if (session == null) {
+      final log = widget.log!;
+      final day = widget.day!;
+      if (log.edition(day).complete) return ResultsPage(log: log, day: day);
+      return FocusStart(
+        initial: FocusPace.values[log.levelFor(Track.focus, day) - 1],
+        onExit: () => Navigator.pop(context),
+        onStart: (pace) {
+          if (_session == null) {
+            setState(() => _prepare(focusLevel: pace.level));
+          }
+        },
+      );
+    }
     return switch (session.track) {
-      Track.focus => FocusExercise(session: session),
+      Track.focus => TimedFocus(session: session),
       Track.memory => MemoryExercise(session: session),
       Track.logic when _plane => ArmorIssue(
         controller: widget.armor!,

@@ -81,34 +81,8 @@ class AlbumRound {
       : stamp.smallDetail;
 }
 
-List<AlbumRound> generateAlbum({required int seed, required int level}) {
-  const rounds = 3;
-  final random = Random(seed);
-  final count = switch (level) {
-    1 => 4,
-    2 => 6,
-    3 => 9,
-    _ => throw RangeError.range(level, 1, 3, 'level'),
-  };
-  // Draw without replacement for both the subject and its position. The
-  // smaller variants appear on distractors too, even on the first level.
-  final subjects = Motif.values.toList()..shuffle(random);
-  final positions = List.generate(count, (i) => i)..shuffle(random);
-  final smallChanges = [false, level >= 2, level == 3]..shuffle(random);
-  return List.generate(
-    rounds,
-    (round) => _printRound(
-      random,
-      count,
-      positions[round],
-      subjects[round],
-      small: smallChanges[round],
-    ),
-    growable: false,
-  );
-}
-
-// The trial uses a fixed 2×2 sheet, independent of the daily difficulty.
+// Difficulty controls viewing time. Keep the same sheets for every pace
+// so changing the selection cannot reroll an unfinished daily exercise.
 // Pick changes by their visible footprint, not just the plate's variant name.
 List<AlbumRound> generateTimedAlbum(int seed) {
   final random = Random(seed);
@@ -121,13 +95,12 @@ List<AlbumRound> generateTimedAlbum(int seed) {
   return List.generate(changes.length, (index) {
     final pool = changes[index];
     final (subject, small) = pool[random.nextInt(pool.length)];
-    return _printRound(random, 4, positions[index], subject, small: small);
+    return _printRound(random, positions[index], subject, small: small);
   }, growable: false);
 }
 
 AlbumRound _printRound(
   Random random,
-  int count,
   int target,
   Motif subject, {
   required bool small,
@@ -135,7 +108,7 @@ AlbumRound _printRound(
   final others = Motif.values.where((m) => m != subject).toList()
     ..shuffle(random);
   final original = List.generate(
-    count,
+    4,
     (i) => (
       motif: i == target ? subject : others.removeLast(),
       large: random.nextBool(),

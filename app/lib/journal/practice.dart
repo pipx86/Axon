@@ -7,6 +7,7 @@ import '../design/palette.dart';
 import '../design/paper.dart';
 import '../features/armor/armor.dart';
 import '../features/armor/issue.dart';
+import '../features/focus/focus.dart';
 import '../features/logic/logic.dart';
 import '../training/exercise.dart';
 import '../training/journal_log.dart';
@@ -115,38 +116,52 @@ class _PracticePageState extends State<PracticePage> {
             }),
           ),
         const SizedBox(height: 24),
-        const Caption('Сложность'),
-        const SizedBox(height: 10),
-        Row(
-          spacing: 6,
-          children: [
-            for (var i = 1; i <= 3; i++)
-              Expanded(
-                child: Semantics(
-                  selected: _level == i,
-                  child: OutlinedButton(
-                    onPressed: () => setState(() {
-                      _level = i;
-                      _case = 0;
-                    }),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 2),
-                      minimumSize: const Size(0, 48),
-                      side: const BorderSide(color: InkColors.ink, width: 1.5),
-                      backgroundColor: _level == i ? InkColors.ink : null,
-                      foregroundColor: _level == i
-                          ? InkColors.cream
-                          : InkColors.ink,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(4),
+        if (_track == Track.focus) ...[
+          const Text(
+            'Запомни четыре марки и найди изменённую, когда они вернутся. Три раунда в одном темпе.',
+          ),
+          const SizedBox(height: 16),
+          FocusLevels(
+            value: FocusPace.values[_level - 1],
+            onChanged: (pace) => setState(() => _level = pace.level),
+          ),
+        ] else ...[
+          const Caption('Сложность'),
+          const SizedBox(height: 10),
+          Row(
+            spacing: 6,
+            children: [
+              for (var i = 1; i <= 3; i++)
+                Expanded(
+                  child: Semantics(
+                    selected: _level == i,
+                    child: OutlinedButton(
+                      onPressed: () => setState(() {
+                        _level = i;
+                        _case = 0;
+                      }),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 2),
+                        minimumSize: const Size(0, 48),
+                        side: const BorderSide(
+                          color: InkColors.ink,
+                          width: 1.5,
+                        ),
+                        backgroundColor: _level == i ? InkColors.ink : null,
+                        foregroundColor: _level == i
+                            ? InkColors.cream
+                            : InkColors.ink,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(4),
+                        ),
                       ),
+                      child: Text(['Легко', 'Средне', 'Сложно'][i - 1]),
                     ),
-                    child: Text(['Легко', 'Средне', 'Сложно'][i - 1]),
                   ),
                 ),
-              ),
-          ],
-        ),
+            ],
+          ),
+        ],
         if (_track == Track.logic) ...[
           const SizedBox(height: 14),
           Row(

@@ -10,5 +10,10 @@ import 'features/focus/timed_focus.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Future.wait([JournalSound.restore(), if (kIsWeb) StampArt.loadSheet()]);
-  runApp(const JournalShell(title: 'Axon — Найди подмену', home: TimedFocus()));
+  runApp(
+    const JournalShell(
+      title: 'Axon — Найди подмену',
+      home: TimedFocus.preview(),
+    ),
+  );
 }

@@ -2,6 +2,7 @@ import 'package:axon/app.dart';
 import 'package:axon/design/wordmark.dart';
 import 'package:axon/features/armor/armor.dart';
 import 'package:axon/features/focus/album.dart';
+import 'package:axon/features/focus/focus.dart';
 import 'package:axon/features/memory/scene.dart';
 import 'package:axon/journal/about.dart';
 import 'package:axon/journal/practice.dart';
@@ -91,23 +92,44 @@ void main() {
       Future<void> click(String text) =>
           press(tester, find.text(text, skipOffstage: false));
       await enter();
-      final album = generateAlbum(seed: day, level: 1);
-      for (final round in album) {
-        await click('Показать копию');
+      final album = generateTimedAlbum(day);
+      await click('Сложный');
+      expect(log.edition(day).attempts, isEmpty);
+      await tester.tap(find.text('Начать'));
+      await tester.pump();
+      for (final (index, round) in album.indexed) {
+        await tester.pump(const Duration(milliseconds: 2990));
+        expect(find.text('ЗАПОМНИ МАРКИ'), findsOneWidget);
+        await tester.pump(const Duration(milliseconds: 820));
+        expect(
+          tester
+              .widgetList<StampTile>(find.byType(StampTile))
+              .where((tile) => tile.onPressed != null),
+          hasLength(4),
+        );
         await press(
           tester,
           find.bySemanticsLabel(
             'Марка ${round.target + 1}. ${round.replacement.description}',
           ),
         );
-        await click(round == album.last ? 'Дальше: память' : 'Следующий лист');
+        if (index == 2) {
+          await click('Дальше: память');
+        } else {
+          await tester.tap(
+            find.text(index == 0 ? 'Второй раунд' : 'Третий раунд'),
+          );
+          await tester.pump();
+        }
       }
       await log.saved;
       expect(log.edition(day).correct, 3);
+      expect(log.edition(day).attempts.single.level, 3);
       await click('Закрыть кадр');
       log = JournalLog(storage);
       await log.restore();
       await enter();
+      expect(log.edition(day).attempts.single.level, 3);
       await click('Закрыть кадр');
       final station = StationScene(seed: day, level: 1);
       for (final item in station.questions) {
@@ -290,7 +312,9 @@ void main() {
       }
 
       await practice();
-      await press(tester, find.text('Куда поставить броню?'));
+      final archive = find.text('Куда поставить броню?');
+      await tester.scrollUntilVisible(archive, 250);
+      await press(tester, archive);
       expect(find.text('ЭТО ДЕЛО ДНЯ'), findsOneWidget);
       await press(tester, find.text('Не раскрывать'));
       expect(disk.completed, isFalse);
@@ -416,6 +440,97 @@ void main() {
   });
 
   testWidgets(
+    'A completed pilot day still allows a four-stamp practice at a different pace',
+    (tester) async {
+      phone(tester);
+      final disk = _Local();
+      final log = JournalLog(disk);
+      final day = dayOf(DateTime.now());
+      for (final track in Track.values) {
+        log.record(day, track, attempt);
+      }
+      await log.saved;
+      final original = disk.saved;
+      await tester.pumpWidget(AxonApp(log: log, armor: ArmorController(disk)));
+      await tester.pumpAndSettle();
+      await press(tester, find.text('Свободный режим'));
+      await press(tester, find.text('Средний'));
+      final start = find.text('Начать: внимание');
+      await tester.ensureVisible(start);
+      await tester.pumpAndSettle();
+      await tester.tap(start);
+      await tester.pump();
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(milliseconds: 4900));
+        expect(find.text('ЗАПОМНИ МАРКИ'), findsOneWidget);
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.text('НАЙДИ ПОДМЕНУ'), findsOneWidget);
+        final tiles = find.byType(StampTile);
+        expect(tiles, findsNWidgets(4));
+        await press(tester, tiles.first);
+        if (i < 2) {
+          await tester.tap(find.text(i == 0 ? 'Второй раунд' : 'Третий раунд'));
+          await tester.pump();
+        }
+      }
+      await press(tester, find.text('Завершить тренировку'));
+      expect(find.textContaining('УРОВЕНЬ 2'), findsOneWidget);
+      await press(tester, find.text('В журнал'));
+      expect(find.text('Посмотреть итоги'), findsOneWidget);
+      await log.saved;
+      expect(disk.saved, original);
+      expect(log.streak(day), 1);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'The daily suggestion follows past results; exit and reselect do not reroll the sheet',
+    (tester) async {
+      phone(tester);
+      final disk = _Local();
+      final log = JournalLog(disk);
+      final day = dayOf(DateTime.now());
+      for (final prior in [day - 2, day - 1]) {
+        for (final track in Track.values) {
+          log.record(
+            prior,
+            track,
+            const Attempt(
+              1,
+              ExerciseScore(correct: 3, total: 3, insight: 'Разбор'),
+              30,
+            ),
+          );
+        }
+      }
+      await tester.pumpWidget(AxonApp(log: log, armor: ArmorController(disk)));
+      await tester.pumpAndSettle();
+      Future<List<Stamp>> start({bool change = false}) async {
+        await press(tester, find.text('Начать занятие'));
+        expect(
+          tester.widget<FocusLevels>(find.byType(FocusLevels)).value,
+          FocusPace.medium,
+        );
+        if (change) await press(tester, find.text('Сложный'));
+        await tester.tap(find.text('Начать'));
+        await tester.pump();
+        return tester
+            .widgetList<StampTile>(find.byType(StampTile))
+            .map((tile) => tile.stamp)
+            .toList();
+      }
+
+      final sheet = await start();
+      expect(sheet, hasLength(4));
+      await press(tester, find.byTooltip('Выйти из задания'));
+      expect(await start(change: true), sheet);
+      expect(log.edition(day).attempts, isEmpty);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
     'Practice opens another case and never advances the daily programme',
     (tester) async {
       phone(tester);
@@ -463,7 +578,9 @@ void main() {
       expect(find.text('Начать занятие'), findsOneWidget);
       expect(find.textContaining('0 ИЗ 3'), findsOneWidget);
       await press(tester, find.text('Начать занятие'));
-      expect(find.text('Показать копию'), findsOneWidget);
+      expect(find.text('7 секунд'), findsOneWidget);
+      await press(tester, find.text('Средний'));
+      expect(log.edition(today).attempts, isEmpty);
       await press(tester, find.byTooltip('Выйти из задания'));
       expect(find.text('Начать занятие'), findsOneWidget);
       await press(tester, find.text('Прогресс'));
