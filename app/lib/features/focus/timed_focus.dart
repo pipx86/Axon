@@ -98,18 +98,16 @@ class _TimedFocusState extends State<TimedFocus> {
             ),
       child: _choice == null
           ? _TimedSheet(round: round, seconds: _pace.seconds, onAnswer: _answer)
-          : SingleChildScrollView(
-              child: _Comparison(
-                round: round,
-                choice: _choice!,
-                score: last ? _score : null,
-              ),
+          : _Comparison(
+              round: round,
+              choice: _choice!,
+              score: last ? _score : null,
             ),
     );
   }
 }
 
-class _Comparison extends StatelessWidget {
+class _Comparison extends StatefulWidget {
   const _Comparison({
     required this.round,
     required this.choice,
@@ -121,58 +119,238 @@ class _Comparison extends StatelessWidget {
   final int? score;
 
   @override
-  Widget build(BuildContext context) {
-    final before = round.original[round.target];
-    final correct = choice == round.target;
-    Widget example(String label, Color mark, Stamp stamp) => Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
+  State<_Comparison> createState() => _ComparisonState();
+}
+
+class _ComparisonState extends State<_Comparison> {
+  bool _copy = true;
+
+  void _select(bool copy) {
+    if (copy == _copy) return;
+    JournalSound.press.play();
+    setState(() => _copy = copy);
+  }
+
+  Widget _version(bool copy, Stamp stamp) {
+    final active = _copy == copy;
+    final label = copy ? 'Стало' : 'Было';
+    final detail = widget.round.difference(stamp);
+    void select() => _select(copy);
+    return Expanded(
+      child: Semantics(
+        label: '$label: $detail',
+        checked: active,
+        inMutuallyExclusiveGroup: true,
+        excludeSemantics: true,
+        onTap: select,
+        child: InkWell(
+          onTap: select,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SizedBox.square(dimension: 10, child: ColoredBox(color: mark)),
-              const SizedBox(width: 7),
-              Flexible(child: Caption(label)),
+              Container(
+                constraints: const BoxConstraints(minHeight: 48),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: active ? InkColors.ink : null,
+                  border: Border.all(color: InkColors.ink, width: 1.5),
+                  borderRadius: BorderRadius.circular(5),
+                ),
+                child: DefaultTextStyle.merge(
+                  style: TextStyle(
+                    color: active ? InkColors.cream : InkColors.ink,
+                  ),
+                  child: Caption(label),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                detail,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  height: 1.2,
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: 6),
-          StampTile(index: round.target, stamp: stamp),
-          const SizedBox(height: 8),
-          Text(
-            round.difference(stamp),
-            style: const TextStyle(fontWeight: FontWeight.w700),
-          ),
-        ],
+        ),
       ),
     );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Caption('Марка № ${round.target + 1} · ${before.motif.title}'),
-        const SizedBox(height: 10),
-        Headline(correct ? 'Верно!' : 'Подмена здесь', 35),
-        if (!correct) ...[
-          const SizedBox(height: 12),
-          Text(
-            'Твой выбор — «${round.original[choice].motif.title}». На этой марке всё как в оригинале.',
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final round = widget.round;
+    final before = round.original[round.target];
+    final correct = widget.choice == round.target;
+    final stamp = _copy ? round.replacement : before;
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        final short = bounds.maxHeight < 490;
+        final side = min(
+          bounds.maxWidth * .82,
+          (bounds.maxHeight -
+                  (correct ? 180 : 224) -
+                  (widget.score == null ? 0 : 28))
+              .clamp(162.0, 320.0),
+        );
+        return SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Caption('Марка № ${round.target + 1} · ${before.motif.title}'),
+              SizedBox(height: short ? 5 : 10),
+              Headline(correct ? 'Верно!' : 'Подмена здесь', short ? 29 : 35),
+              if (!correct) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'Твой выбор — «${round.original[widget.choice].motif.title}». На этой марке всё как в оригинале.',
+                ),
+              ],
+              SizedBox(height: short ? 6 : 14),
+              Center(
+                child: SizedBox.square(
+                  dimension: side,
+                  child: Semantics(
+                    hint: _copy ? 'Показать оригинал' : 'Показать подмену',
+                    child: CustomPaint(
+                      foregroundPainter: _DetailMarks(
+                        stamp,
+                        large: before.large != round.replacement.large,
+                      ),
+                      child: StampTile(
+                        index: round.target,
+                        stamp: stamp,
+                        onPressed: () => _select(!_copy),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              SizedBox(height: short ? 6 : 14),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 8,
+                children: [
+                  _version(false, before),
+                  _version(true, round.replacement),
+                ],
+              ),
+              if (widget.score != null) ...[
+                const Divider(height: 20, thickness: 1.5, color: InkColors.ink),
+                Caption('С первого раза: ${widget.score} из 3'),
+              ],
+            ],
           ),
-        ],
-        const SizedBox(height: 20),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 12,
-          children: [
-            example('Было', InkColors.blue, before),
-            example('Стало', InkColors.orange, round.replacement),
-          ],
-        ),
-        if (score != null) ...[
-          const Divider(height: 32, thickness: 1.5, color: InkColors.ink),
-          Caption('С первого раза: $score из 3'),
-        ],
-      ],
+        );
+      },
     );
   }
+}
+
+// Registration marks in the 100 × 100 drawing area of StampArt, not the
+// perforated edge. Frame the changed parts, never the number in the corner.
+class _DetailMarks extends CustomPainter {
+  const _DetailMarks(this.stamp, {required this.large});
+
+  final Stamp stamp;
+  final bool large;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 124);
+    canvas.translate(11, 11);
+    final path = Path();
+    void frame(double left, double top, double right, double bottom) {
+      final arm = min(7.0, min(right - left, bottom - top) * .32);
+      for (final x in [left, right]) {
+        for (final y in [top, bottom]) {
+          path
+            ..moveTo(x + (x == left ? arm : -arm), y)
+            ..lineTo(x, y)
+            ..lineTo(x, y + (y == top ? arm : -arm));
+        }
+      }
+    }
+
+    switch (stamp.motif) {
+      case Motif.lighthouse:
+        if (!large) {
+          frame(30, 44, 68, 75);
+        } else if (stamp.large) {
+          frame(60, 25, 102, 58);
+        } else {
+          frame(-2, 25, 38, 58);
+        }
+      case Motif.yacht:
+        large ? frame(6, 14, 52, 68) : frame(25, 70, 81, 84);
+      case Motif.balloon:
+        large ? frame(12, 21, 80, 57) : frame(69, 2, 101, 33);
+      case Motif.mill:
+        large ? frame(16, 1, 84, 69) : frame(38, 67, 62, 94);
+      case Motif.rocket:
+        large ? frame(38, 27, 77, 65) : frame(0, 8, 47, 38);
+      case Motif.train:
+        large ? frame(20, 62, 99, 91) : frame(62, 38, 90, 65);
+      case Motif.whale:
+        large ? frame(2, 9, 68, 45) : frame(4, 54, 46, 77);
+      case Motif.saturn:
+        large ? frame(-2, 24, 103, 80) : frame(18, 1, 62, 25);
+      case Motif.mountains:
+        large ? frame(55, 44, 91, 87) : frame(6, 3, 48, 45);
+      case Motif.satellite:
+        if (large) {
+          frame(0, 49, 26, 82);
+          frame(76, 16, 101, 49);
+        } else {
+          frame(39, 40, 64, 60);
+        }
+      case Motif.volcano:
+        large ? frame(7, 0, 70, 45) : frame(51, 42, 75, 82);
+      case Motif.tent:
+        large ? frame(20, 46, 52, 88) : frame(7, 2, 46, 36);
+      case Motif.castle:
+        if (large) {
+          frame(2, 10, 38, 47);
+          frame(62, 10, 98, 47);
+        } else {
+          frame(37, 53, 63, 69);
+        }
+      case Motif.camera:
+        if (large) {
+          frame(29, 35, 72, 79);
+        } else if (stamp.small) {
+          frame(65, 12, 84, 31);
+        } else {
+          frame(8, 21, 27, 40);
+        }
+      case Motif.owl:
+        if (large) {
+          frame(0, 24, 39, 76);
+          frame(61, 24, 100, 76);
+        } else {
+          frame(46, 27, 78, 59);
+        }
+    }
+    final pen = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeJoin = StrokeJoin.round
+      ..strokeWidth = 3.8
+      ..color = InkColors.cream;
+    canvas.drawPath(path, pen);
+    canvas.drawPath(
+      path,
+      pen
+        ..strokeWidth = 1.8
+        ..color = InkColors.ink,
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_DetailMarks oldDelegate) =>
+      stamp != oldDelegate.stamp || large != oldDelegate.large;
 }
 
 class _TimedSheet extends StatefulWidget {

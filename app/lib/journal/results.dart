@@ -32,7 +32,7 @@ class ResultsPage extends StatelessWidget {
       return Paper(
         background: InkColors.orange,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(21, 8, 21, 24),
+          padding: const EdgeInsets.fromLTRB(18, 8, 18, 20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -40,59 +40,24 @@ class ResultsPage extends StatelessWidget {
                 'Итоги дня',
                 trailing: Caption(calendarDate(dateOf(day))),
               ),
-              const SizedBox(height: 18),
-              const Headline('Выпуск\nпройден', 48),
-              const SizedBox(height: 18),
+              const SizedBox(height: 14),
+              LayoutBuilder(
+                builder: (_, bounds) =>
+                    Headline('Выпуск пройден', bounds.maxWidth * .124),
+              ),
+              const SizedBox(height: 14),
+              if (log.readFailed || log.writeFailed)
+                SaveNotice(readError: log.readFailed, onRetry: log.retry),
               AlbumLink(
                 history: history,
                 highlight: history.length - 1 - index,
                 justCompleted: justCompleted,
               ),
-              const SizedBox(height: 18),
-              _Score(edition.correct, edition.total, edition.seconds),
-              const SizedBox(height: 18),
-              const Divider(color: InkColors.ink, thickness: 1.5),
-              for (final (index, item) in edition.attempts.indexed)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 12,
-                    runSpacing: 4,
-                    children: [
-                      Text(
-                        Track.values[index].label,
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                      Wrap(
-                        spacing: 12,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Caption('Ур. ${item.level}'),
-                          Text('${item.score.correct}/${item.score.total}'),
-                          Caption(clock(item.seconds)),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              const Divider(color: InkColors.ink, thickness: 1.5),
               const SizedBox(height: 14),
-              Caption('Мысль дня  /  ${pluralDays(log.streak(day))} подряд'),
-              const SizedBox(height: 10),
-              Text(
-                edition.attempts.last.score.insight,
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  height: 1.2,
-                  letterSpacing: -.6,
-                ),
-              ),
-              const SizedBox(height: 18),
-              if (log.readFailed || log.writeFailed)
-                SaveNotice(readError: log.readFailed, onRetry: log.retry),
+              _Score(edition.correct, edition.total, edition.seconds),
+              const SizedBox(height: 14),
+              _Stages(edition, log.streak(day)),
+              const SizedBox(height: 14),
               IssueAction(
                 'В журнал',
                 () => Navigator.of(context).popUntil((route) => route.isFirst),
@@ -103,6 +68,94 @@ class ResultsPage extends StatelessWidget {
       );
     },
   );
+}
+
+class _Stages extends StatefulWidget {
+  const _Stages(this.edition, this.streak);
+
+  final Edition edition;
+  final int streak;
+
+  @override
+  State<_Stages> createState() => _StagesState();
+}
+
+class _StagesState extends State<_Stages> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    const rule = Divider(height: 2, color: InkColors.ink, thickness: 1.5);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        rule,
+        Semantics(
+          expanded: _expanded,
+          button: true,
+          child: InkWell(
+            onTap: () => setState(() => _expanded = !_expanded),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 50),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Wrap(
+                      spacing: 10,
+                      runSpacing: 4,
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        const Text(
+                          'По этапам',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        Caption('${pluralDays(widget.streak)} подряд'),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(
+                    _expanded ? Icons.remove : Icons.add,
+                    color: InkColors.ink,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        if (_expanded) ...[
+          for (final (index, item) in widget.edition.attempts.indexed)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 7),
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 10,
+                runSpacing: 4,
+                children: [
+                  Text(
+                    Track.values[index].label,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  Wrap(
+                    spacing: 12,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Caption('Ур. ${item.level}'),
+                      Text('${item.score.correct}/${item.score.total}'),
+                      Caption(clock(item.seconds)),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          const SizedBox(height: 6),
+        ],
+        rule,
+      ],
+    );
+  }
 }
 
 class PracticeResult extends StatelessWidget {

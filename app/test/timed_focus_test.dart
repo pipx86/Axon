@@ -143,6 +143,8 @@ void main() {
           expect(tester.getCenter(tiles.first), pos);
           await tester.pump(const Duration(minutes: 2));
           expect(printAt(tester), after);
+          expect(find.text('БЫЛО'), findsNothing);
+          expect(find.text('СТАЛО'), findsNothing);
           final wrong = i == 1;
           await tester.tap(tiles.at(wrong ? (target + 1) % 4 : target));
           await tester.tap(tiles.at(target));
@@ -150,10 +152,24 @@ void main() {
           expect(find.text(wrong ? 'ПОДМЕНА ЗДЕСЬ' : 'ВЕРНО!'), findsOneWidget);
           expect(find.text('БЫЛО'), findsOneWidget);
           expect(find.text('СТАЛО'), findsOneWidget);
-          expect(printAt(tester), [before[target], after[target]]);
-          final size = tester.getSize(tiles.first);
-          expect(tester.getSize(tiles.last), size);
-          expect(size.width, size.height);
+          expect(printAt(tester), [after[target]]);
+          final frame = tester.getRect(tiles);
+          expect(frame.width, frame.height);
+          await tester.ensureVisible(tiles);
+          await tester.pumpAndSettle();
+          final aligned = tester.getRect(tiles);
+          await tester.tap(tiles);
+          await tester.pumpAndSettle();
+          expect(printAt(tester), [before[target]]);
+          expect(tester.getRect(tiles), aligned);
+          for (final copy in [true, false]) {
+            final button = find.text(copy ? 'СТАЛО' : 'БЫЛО');
+            await tester.ensureVisible(button);
+            await tester.pumpAndSettle();
+            await tester.tap(button);
+            await tester.pumpAndSettle();
+            expect(printAt(tester), [copy ? after[target] : before[target]]);
+          }
           if (i < 2) {
             await tester.tap(
               find.text(i == 0 ? 'Второй раунд' : 'Третий раунд'),

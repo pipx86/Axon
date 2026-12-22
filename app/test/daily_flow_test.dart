@@ -161,6 +161,16 @@ void main() {
       expect(find.text('6/7'), findsOneWidget);
       expect(find.text('86%'), findsOneWidget);
       expect(log.edition(day).attempts.last.score.correct, 0);
+      final insight = log.edition(day).attempts.last.score.insight;
+      expect(find.text(insight), findsOneWidget);
+      expect(find.text('Логика'), findsNothing);
+      await click('По этапам');
+      expect(find.text('Логика'), findsOneWidget);
+      expect(find.text('0/1'), findsOneWidget);
+      expect(find.text('УР. 3'), findsOneWidget);
+      await click('По этапам');
+      expect(find.text('Логика'), findsNothing);
+      expect(find.text(insight), findsOneWidget);
       await click('Открыть альбом');
       expect(find.text('ВСЕГО: 1'), findsOneWidget);
       await press(tester, find.bySemanticsLabel(RegExp(r'^Марка 1\.')));
@@ -269,6 +279,36 @@ void main() {
     ExerciseScore(correct: 0, total: 1, insight: 'Личная заметка'),
     45,
   );
+
+  testWidgets('A failed save can be retried without opening the stage scores', (
+    tester,
+  ) async {
+    phone(tester);
+    final disk = _Local()..offline = true;
+    final log = JournalLog(disk);
+    for (final track in Track.values) {
+      log.record(20000, track, attempt);
+    }
+    await log.saved;
+    await tester.pumpWidget(
+      MaterialApp(home: ResultsPage(log: log, day: 20000)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Логика'), findsNothing);
+    expect(find.text('Личная заметка'), findsOneWidget);
+    disk.offline = false;
+    await press(tester, find.text('Сохранить снова'));
+    await log.saved;
+    await tester.pumpAndSettle();
+    expect(find.text('Сохранить снова'), findsNothing);
+    final restored = JournalLog(disk);
+    await restored.restore();
+    expect(restored.edition(20000).complete, isTrue);
+    expect(
+      restored.edition(20000).attempts.last.score.insight,
+      'Личная заметка',
+    );
+  });
 
   testWidgets('A reduced-motion award is already stamped on the first frame', (
     tester,
@@ -417,6 +457,10 @@ void main() {
         MaterialApp(home: ResultsPage(log: log, day: 18001)),
       );
       await tester.pumpAndSettle();
+      expect(find.text('Заметка 18001'), findsOneWidget);
+      await press(tester, find.text('По этапам'));
+      expect(find.text('0/1'), findsNWidgets(3));
+      await press(tester, find.text('По этапам'));
       final open = find.text('Открыть альбом');
       await tester.scrollUntilVisible(open, 250);
       await press(tester, open);

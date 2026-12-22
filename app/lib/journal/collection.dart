@@ -52,31 +52,37 @@ class AlbumLink extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final index = highlight ?? history.length - 1;
-    final sheet = index ~/ _capacity;
     final mark = history.isEmpty
         ? null
-        : collectSheet(history, sheet)[index % _capacity];
+        : collectSheet(history, index ~/ _capacity)[index % _capacity];
+    void open() {
+      JournalSound.leaf.play();
+      Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => StampAlbum(history: history, highlight: highlight),
+        ),
+      );
+    }
+
+    if (highlight != null) {
+      return _IssueNote(
+        mark: mark!,
+        number: index + 1,
+        justCompleted: justCompleted,
+        open: open,
+      );
+    }
     return Material(
       color: InkColors.blue,
       child: InkWell(
-        onTap: () {
-          JournalSound.leaf.play();
-          Navigator.push(
-            context,
-            MaterialPageRoute<void>(
-              builder: (_) =>
-                  StampAlbum(history: history, highlight: highlight),
-            ),
-          );
-        },
+        onTap: open,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
           child: Row(
             children: [
               if (mark == null)
                 const _Letter(width: 76)
-              else if (highlight != null)
-                _Postmarked(mark, animate: justCompleted)
               else
                 _Print(mark, side: 76, angle: -.12),
               const SizedBox(width: 12),
@@ -90,31 +96,16 @@ class AlbumLink extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Caption(
-                        highlight == null
-                            ? 'Собрано: ${history.length}'
-                            : justCompleted
-                            ? 'Новая марка'
-                            : 'Марка выпуска',
-                      ),
+                      Caption('Собрано: ${history.length}'),
                       const SizedBox(height: 4),
-                      Text(
-                        highlight == null
-                            ? 'Альбом марок'
-                            : mark!.stamp.motif.title,
-                        style: const TextStyle(
+                      const Text(
+                        'Альбом марок',
+                        style: TextStyle(
                           fontWeight: FontWeight.w700,
                           fontSize: 20,
                           letterSpacing: -.55,
                         ),
                       ),
-                      if (highlight != null) ...[
-                        const SizedBox(height: 5),
-                        const Text(
-                          'Открыть альбом',
-                          style: TextStyle(fontSize: 14),
-                        ),
-                      ],
                     ],
                   ),
                 ),
@@ -124,6 +115,123 @@ class AlbumLink extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _IssueNote extends StatelessWidget {
+  const _IssueNote({
+    required this.mark,
+    required this.number,
+    required this.justCompleted,
+    required this.open,
+  });
+
+  final Keepsake mark;
+  final int number;
+  final bool justCompleted;
+  final VoidCallback open;
+
+  @override
+  Widget build(BuildContext context) {
+    final large = MediaQuery.textScalerOf(context).scale(16) > 19;
+    final compact = MediaQuery.sizeOf(context).width < 360;
+    final insight = Text(
+      mark.issue.attempts.last.score.insight,
+      style: TextStyle(
+        fontFamily: 'Onest',
+        color: InkColors.blue,
+        fontSize: compact ? 17 : 20,
+        height: 1.16,
+        letterSpacing: -.55,
+        fontWeight: FontWeight.w700,
+      ),
+    );
+    final stamp = _Postmarked(mark, animate: justCompleted);
+    const link = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(
+          child: Text(
+            'Открыть альбом',
+            style: TextStyle(color: InkColors.blue),
+          ),
+        ),
+        SizedBox(width: 4),
+        Icon(Icons.arrow_forward, color: InkColors.blue, size: 19),
+      ],
+    );
+    final rule = Divider(
+      height: compact ? 14 : 22,
+      color: InkColors.ink,
+      thickness: 1,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Perforation(),
+        Material(
+          color: InkColors.cream,
+          child: InkWell(
+            onTap: open,
+            child: Padding(
+              padding: compact
+                  ? const EdgeInsets.symmetric(horizontal: 10, vertical: 8)
+                  : const EdgeInsets.fromLTRB(14, 14, 14, 12),
+              child: DefaultTextStyle(
+                style: TextStyle(
+                  color: InkColors.ink,
+                  fontFamily: 'Onest',
+                  fontWeight: FontWeight.w700,
+                  fontSize: compact ? 14 : 15,
+                  height: 1.2,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Caption('На заметку  /  № ${_number(number)}'),
+                    rule,
+                    if (large)
+                      insight
+                    else
+                      Row(
+                        children: [
+                          Expanded(child: insight),
+                          const SizedBox(width: 10),
+                          if (compact)
+                            SizedBox(width: 76, child: FittedBox(child: stamp))
+                          else
+                            stamp,
+                        ],
+                      ),
+                    rule,
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Caption(
+                                justCompleted ? 'Новая марка' : 'Марка выпуска',
+                              ),
+                              const SizedBox(height: 3),
+                              Text(mark.stamp.motif.title),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        if (large) stamp else link,
+                      ],
+                    ),
+                    if (large) link,
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        const RotatedBox(quarterTurns: 2, child: Perforation()),
+      ],
     );
   }
 }
