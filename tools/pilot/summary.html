@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src file:; form-action 'none'; base-uri 'none'">
+  <title>Axon · Лист ведущего</title>
+  <style>
+    @font-face { font-family: Onest; src: url('../../app/assets/fonts/Onest-700.ttf'); font-weight: 700 }
+    @font-face { font-family: Oswald; src: url('../../app/assets/fonts/Oswald-700.ttf'); font-weight: 700 }
+    * { box-sizing: border-box }
+    body { --ink: #131822; --blue: #193ed3; --cream: #fff6dd; margin: 0; color: var(--ink); background: var(--cream); font: 16px/1.45 Arial, sans-serif }
+    header { background: var(--blue); color: var(--cream); border-bottom: 6px solid #ff6236 }
+    header > div, main { width: min(1120px, 92%); margin: auto; padding: 22px 0 }
+    .mast { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid; padding-bottom: 10px }
+    .mast b { font: bold 32px/.95 Onest, sans-serif; letter-spacing: -2px }
+    .mast span, .code, label span, h2 { font: 700 13px/1.2 Consolas, monospace; text-transform: uppercase }
+    h1 { margin: 14px 0 4px; font: bold clamp(36px,6vw,65px)/1.14 Oswald, Impact, sans-serif; text-transform: uppercase; letter-spacing: -.025em }
+    h2 { color: var(--blue); margin: 0 0 10px }
+    p { margin: 0 0 10px }
+    header p { margin: 0 }
+    .item { display: grid; grid-template-columns: 2rem repeat(3, 1.5fr) repeat(7, 1fr); align-items: center; gap: 8px; border-bottom: 1px solid #13182266; padding: 7px 0; margin: 0; border-top: 0; border-left: 0; border-right: 0; min-width: 0 }
+    .item:first-child { border-top: 2px solid }
+    .code { color: var(--blue); font-size: 19px }
+    label { min-width: 0 }
+    label span { display: block; margin-bottom: 3px }
+    .item:not(:first-child) label span { display: none }
+    select { background: transparent; color: inherit; font: bold 15px Onest, Arial, sans-serif; padding: 5px 3px; width: 100%; min-height: 36px; border: 1px solid #13182266; border-radius: 3px }
+    select:focus-visible, summary:focus-visible { outline: 3px solid #ff6236; outline-offset: 1px }
+    select:has(option:checked:not([value=''])) { color: var(--blue); border-color: var(--blue) }
+    details { margin: 10px 0 18px }
+    summary { cursor: pointer; color: var(--blue); font-weight: bold; padding: 5px 0 }
+    #results { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; border-top: 2px solid; margin: 0 0 16px; padding-top: 10px }
+    #results div { display: flex; flex-direction: column; font-size: 14px }
+    #results b { font: bold 29px Onest, Arial, sans-serif; color: var(--blue) }
+    small { font-size: 13px }
+    @media (max-width: 830px) {
+      .item { grid-template-columns: repeat(7, 1fr); gap: 6px; padding: 12px 0; border-bottom: 2px solid }
+      .item:not(:first-child) label span { display: block }
+      .item label:nth-child(-n+4) { grid-column: span 2 }
+      label span { font-size: 12px }
+      select { font-size: 14px; padding: 1px; min-height: 44px }
+      #results { grid-template-columns: repeat(2, 1fr) }
+    }
+    @media (max-width: 450px) { select { appearance: none; text-align: center; text-align-last: center } }
+  </style>
+</head>
+<body>
+  <header><div>
+    <div class="mast"><b>axon</b><span>Пилот / 06 участников</span></div>
+    <h1>Лист ведущего</h1>
+    <p>Только основная шестёрка. Две технические пробы сюда не входят.</p>
+  </div></header>
+  <main>
+    <h2>01 / День старта и семь дней после</h2>
+    <p>Одна строка на каждого, кто начал тест на D0. Без имён. «Помощь» — когда впервые подсказали: на старте или позже. «Нет» — прошёл без подсказок. «Перенос» — сам применил идею к новому примеру.</p>
+    <p>В D0 укажи число этапов. Для D1–D7 — только самостоятельные занятия. <b>0</b> — точно нет завершённых этапов, <b>?</b> — нет записи, <b>П</b> — только по просьбе, <b>!</b> — сбой. Неизвестные дни оставь пустыми.</p>
+    <div id="rows"></div>
+    <details><summary>Как перенести данные на D8</summary>
+      <p>Сначала спроси о самостоятельных открытиях и мотивах, потом предложи добровольную сводку и сверь дату D0. Открытие без завершённого этапа и свободный режим в числа не входят. Не заменяй «?» нулём по догадке.</p>
+      <p>Отмечай отдельно в своих заметках, кто знал задачу, где потребовалась помощь, кто не ответил и что случилось с доступом. Если у человека были и визиты по просьбе, и самостоятельные, укажи только подтверждённое число этапов без просьбы.</p>
+    </details>
+    <h2>02 / Подтверждённые результаты</h2>
+    <div id="results" aria-live="polite"></div>
+    <p>Знаменатель — все начавшие D0. «Неясно» — сколько результатов ещё нельзя установить. Не считай их отказами. Ориентиры на шестерых: 5 самостоятельных выпусков на D0, 4 переноса, 3 возврата на D1 и 2 участника с занятиями в три разных дня.</p>
+    <p><b>Лист ничего не отправляет и не сохраняет.</b> Перенеси итоги в личные заметки до закрытия страницы.</p>
+    <noscript>Для подсчёта включи JavaScript в браузере.</noscript>
+  </main>
+  <script>
+    const rows = document.querySelector('#rows');
+    const results = document.querySelector('#results');
+    const days = ['0', '1', '2', '3', '?', '!'];
+    const fields = [
+      ['Помощь', ['Нет', 'Старт', 'Позже', '?']],
+      ['D0', days],
+      ['Перенос', ['Да', 'Нет', '?']],
+    ];
+    for (let d = 1; d <= 7; d++) fields.push([`D${d}`, [...days, 'П']]);
+    const subjects = [];
+    for (let number = 1; number <= 6; number++) {
+      const row = document.createElement('div');
+      row.className = 'item';
+      const serial = document.createElement('b');
+      serial.className = 'code';
+      serial.textContent = `0${number}`;
+      row.append(serial);
+      const inputs = fields.map(([field, options]) => {
+        const label = document.createElement('label');
+        const name = document.createElement('span');
+        name.textContent = field;
+        const select = document.createElement('select');
+        select.setAttribute('aria-label', `${field}, участник ${number}`);
+        select.autocomplete = 'off';
+        select.add(new Option('–', ''));
+        for (const option of options) select.add(new Option(option, option));
+        label.append(name, select);
+        row.append(label);
+        return select;
+      });
+      subjects.push(inputs);
+      rows.append(row);
+    }
+
+    function update() {
+      const group = subjects.map(line => line.map(input => input.value)).filter(line => line.some(Boolean));
+      results.replaceChildren();
+      const unknown = value => ['', '?', '!'].includes(value);
+      function count(title, evaluate) {
+        const outcomes = group.map(evaluate);
+        const item = document.createElement('div');
+        const score = document.createElement('b');
+        const missing = document.createElement('small');
+        score.textContent = group.length ? `${outcomes.filter(Boolean).length} / ${group.length}` : '—';
+        const n = outcomes.filter(v => v == null).length;
+        if (n) missing.textContent = `Неясно: ${n}`;
+        item.append(title, score, missing);
+        results.append(item);
+      }
+      const complete = v => unknown(v) ? null : v === '3';
+      const active = v => unknown(v) ? null : ['1', '2', '3'].includes(v);
+      count('Старт без помощи', ([help]) => unknown(help) ? null : help !== 'Старт');
+      count('D0 · все три этапа', line => complete(line[1]));
+      count('D0 · всё без помощи', ([help, day]) => {
+        if (complete(day) === false || help === 'Старт' || help === 'Позже') return false;
+        return unknown(help) ? null : complete(day);
+      });
+      count('Перенос идеи', ([, , transfer]) => unknown(transfer) ? null : transfer === 'Да');
+      for (const d of [1, 7]) {
+        count(`D${d} · хотя бы этап`, line => active(line[d + 2]));
+        count(`D${d} · весь выпуск`, line => complete(line[d + 2]));
+      }
+      count('Три дня и больше', ([, day, , ...later]) => {
+        const values = [day, ...later];
+        const confirmed = values.filter(active).length;
+        if (confirmed >= 3) return true;
+        return confirmed + values.filter(unknown).length >= 3 ? null : false;
+      });
+    }
+    rows.addEventListener('change', update);
+    update();
+  </script>
+</body>
+</html>

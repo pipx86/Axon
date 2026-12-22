@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import re
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
@@ -26,17 +27,39 @@ def main():
         raise SystemExit('Версия сборки устарела. Сначала собери Flutter Web.')
     files = ['index.html', 'version.json', 'manifest.json', 'favicon.png', 'flutter.js',
              'flutter_bootstrap.js', 'main.dart.js', 'flutter_service_worker.js']
-    required = ['canvaskit/canvaskit.wasm', 'assets/FontManifest.json', 'assets/NOTICES']
+    required = [
+        'assets/FontManifest.json', 'assets/AssetManifest.bin.json', 'assets/NOTICES',
+        'assets/assets/grain.png', 'assets/assets/stamps.webp', 'assets/assets/post.webp',
+        'assets/assets/sounds/press.wav', 'assets/assets/sounds/leaf.wav',
+        'assets/assets/sounds/CC0.txt',
+        'assets/assets/fonts/IBMPlexMono-OFL.txt', 'assets/assets/fonts/Onest-OFL.txt',
+        'assets/assets/fonts/Oswald-OFL.txt',
+        'canvaskit/canvaskit.js', 'canvaskit/canvaskit.wasm',
+        'canvaskit/chromium/canvaskit.js', 'canvaskit/chromium/canvaskit.wasm',
+    ]
+
+    def require(name):
+        path = WEB / name
+        if not path.is_file() or path.is_symlink() or not path.stat().st_size:
+            raise SystemExit(f'Нет {name} или файл пуст. Собери Flutter Web с --no-web-resources-cdn.')
+
     for name in files + required:
-        if not (WEB / name).is_file():
-            raise SystemExit(f'Нет {name}. Собери Flutter Web с --no-web-resources-cdn.')
+        require(name)
+    fonts = json.loads((WEB / 'assets/FontManifest.json').read_text(encoding='utf-8'))
+    for family in fonts:
+        for font in family['fonts']:
+            require(f'assets/{font["asset"]}')
+    icons = json.loads((WEB / 'manifest.json').read_text(encoding='utf-8'))['icons']
+    for icon in icons:
+        require(icon['src'])
+
     kind = 'Pilot' if pilot else 'Web'
     target = ROOT / 'build' / f'Axon-{build}-{kind}.zip'
     target.parent.mkdir(exist_ok=True)
     with ZipFile(target, 'w', compression=ZIP_DEFLATED) as bundle:
         if pilot:
             folder_name = 'web'
-            for name in ('access.mjs', 'wrangler.jsonc'):
+            for name in ('access.mjs', 'wrangler.jsonc', 'check.mjs'):
                 bundle.write(ROOT / 'tools' / 'pilot' / name, name)
         else:
             folder_name = 'app/build/web'
@@ -44,10 +67,20 @@ def main():
             bundle.write(ROOT / 'tools' / 'preview.py', 'tools/preview.py')
         for folder in ['assets', 'icons', 'canvaskit']:
             for path in sorted((WEB / folder).rglob('*')):
+                relative = path.relative_to(WEB)
+                if any(part.startswith('.') for part in relative.parts):
+                    continue
                 if path.is_file() and not path.is_symlink() and path.suffix not in {'.symbols', '.map'}:
-                    files.append(path.relative_to(WEB).as_posix())
+                    files.append(relative.as_posix())
         for name in files:
-            bundle.write(WEB / name, f'{folder_name}/{name}')
+            destination = f'{folder_name}/{name}'
+            if pilot and name == 'index.html':
+                # WebKit can request installation metadata without Basic Auth,
+                # even with use-credentials. The pilot runs in a normal tab.
+                html = (WEB / name).read_bytes()
+                bundle.writestr(destination, re.sub(rb'<link rel="manifest"[^>]*>', b'', html))
+            else:
+                bundle.write(WEB / name, destination)
     print(target)
 
 

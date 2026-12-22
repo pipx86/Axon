@@ -444,4 +444,92 @@ void main() {
       expect(disk.saved, isNull);
     },
   );
+
+  testWidgets(
+    'Yesterday incomplete stage stays yesterday on the cover and in the voluntary summary after reload',
+    (tester) async {
+      phone(tester);
+      final disk = _Local();
+      final today = dayOf(DateTime.now());
+      final previous = JournalLog(disk);
+      previous.record(today - 1, Track.focus, attempt);
+      await previous.saved;
+      final log = JournalLog(disk);
+      await log.restore();
+      await tester.pumpWidget(AxonApp(log: log, armor: ArmorController(disk)));
+      await tester.pumpAndSettle();
+      expect(log.edition(today - 1).attempts.length, 1);
+      expect(log.edition(today).attempts, isEmpty);
+      expect(find.text('Начать занятие'), findsOneWidget);
+      expect(find.textContaining('0 ИЗ 3'), findsOneWidget);
+      await press(tester, find.text('Начать занятие'));
+      expect(find.text('Показать копию'), findsOneWidget);
+      await press(tester, find.byTooltip('Выйти из задания'));
+      expect(find.text('Начать занятие'), findsOneWidget);
+      await press(tester, find.text('Прогресс'));
+      await press(tester, find.byTooltip('Об Axon и данных'));
+      await openFeedback(tester);
+      await press(tester, find.text('Добавить сводку за 8 дней'));
+      await press(tester, find.text('Подтвердить дату начала'));
+      final report = tester
+          .widget<SelectableText>(find.byType(SelectableText))
+          .data!;
+      expect(report, contains('D0:1  D1:?  D2:—'));
+      expect(log.edition(today).attempts, isEmpty);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'Cancelling erase keeps history and archive mark; confirming clears both and persists after reload',
+    (tester) async {
+      phone(tester);
+      final disk = _Local();
+      final day = dayOf(DateTime.now());
+      final log = JournalLog(disk);
+      final armor = ArmorController(disk);
+      await disk.complete();
+      await armor.restore();
+      for (final track in Track.values) {
+        log.record(day, track, attempt);
+      }
+      await log.saved;
+      expect(armor.value.progress, Progress.completed);
+      await tester.pumpWidget(AxonApp(log: log, armor: armor));
+      await tester.pumpAndSettle();
+      await press(tester, find.text('Прогресс'));
+      await press(tester, find.byTooltip('Об Axon и данных'));
+      final eraseButton = find.text('Удалить прогресс на устройстве');
+      await tester.scrollUntilVisible(eraseButton, 300);
+      await press(tester, eraseButton);
+      await press(tester, find.text('Отмена'));
+      expect(find.byType(AboutAxon), findsOneWidget);
+      expect(log.edition(day).complete, isTrue);
+      expect(armor.value.progress, Progress.completed);
+      final afterCancel = JournalLog(disk);
+      await afterCancel.restore();
+      expect(afterCancel.edition(day).complete, isTrue);
+      expect(await disk.hasCompleted(), isTrue);
+      await press(tester, eraseButton);
+      await press(tester, find.text('Удалить'));
+      expect(find.byType(AboutAxon), findsNothing);
+      expect(find.text('Начать занятие'), findsOneWidget);
+      expect(find.textContaining('0 ИЗ 3'), findsOneWidget);
+      expect(log.edition(day).attempts, isEmpty);
+      expect(armor.value.progress, Progress.fresh);
+      final reloadedLog = JournalLog(disk);
+      final reloadedArmor = ArmorController(disk);
+      await reloadedLog.restore();
+      await reloadedArmor.restore();
+      await tester.pumpWidget(
+        AxonApp(key: UniqueKey(), log: reloadedLog, armor: reloadedArmor),
+      );
+      await tester.pumpAndSettle();
+      expect(reloadedLog.edition(day).attempts, isEmpty);
+      expect(reloadedArmor.value.progress, Progress.fresh);
+      expect(find.text('Начать занятие'), findsOneWidget);
+      expect(find.text('Куда поставить броню?'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 }

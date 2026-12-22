@@ -24,8 +24,18 @@ export default {
       return new Response(null, { status: 401, headers });
     }
 
-    // Do not forward credentials or cookies to the static asset binding.
-    const asset = await env.ASSETS.fetch(new Request(request.url, { method: request.method }));
+    // Only the browser may keep a copy. Every reuse must pass the invitation
+    // check above, even if the request has a matching ETag from an earlier visit.
+    const validate = new Headers();
+    const tag = request.headers.get('If-None-Match');
+    if (tag) validate.set('If-None-Match', tag);
+    const asset = await env.ASSETS.fetch(new Request(request.url, {
+      method: request.method,
+      headers: validate,
+    }));
+    if ((asset.status === 200 && asset.headers.has('ETag')) || asset.status === 304) {
+      headers.set('Cache-Control', 'private, no-cache, must-revalidate');
+    }
     const response = new Response(asset.body, asset);
     headers.forEach((value, name) => response.headers.set(name, value));
     return response;
