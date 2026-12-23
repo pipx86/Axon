@@ -5,10 +5,8 @@ import 'package:web/web.dart' as web;
 // Start directly in the tap handler, without waiting for canplay or requiring
 // the Web Audio API. The browser streams the local asset on demand.
 final class SoundPlayer {
-  SoundPlayer(String file, {bool loop = false})
-    : _audio = web.HTMLAudioElement()
-        ..loop = loop
-        ..src = 'assets/assets/sounds/$file';
+  SoundPlayer(String file)
+    : _audio = web.HTMLAudioElement()..src = 'assets/assets/sounds/$file';
 
   final web.HTMLAudioElement _audio;
   bool get playing => !_audio.paused && !_audio.ended;
@@ -22,8 +20,6 @@ final class SoundPlayer {
       throw Exception('Не удалось воспроизвести аудио: $error');
     }
   }
-
-  Future<void> pause() async => _audio.pause();
 
   Future<void> dispose() async {
     _audio.pause();

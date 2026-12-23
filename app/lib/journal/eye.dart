@@ -9,7 +9,6 @@ import 'cover_art.dart';
 
 // A loose insert, deliberately outside TrainingRun and the daily journal.
 void openEye(BuildContext context) {
-  JournalSound.press.play();
   showDialog<void>(context: context, builder: (_) => const _Extra());
 }
 
@@ -33,7 +32,7 @@ class _ExtraState extends State<_Extra> {
   }
 
   void _look(int i) {
-    JournalSound.press.play();
+    if (_pick != i) JournalSound.answer();
     setState(() => _pick = i);
   }
 

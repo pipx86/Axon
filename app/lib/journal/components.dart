@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../design/journal.dart';
 import '../design/palette.dart';
-import '../design/sound.dart';
 import '../training/exercise.dart';
 
 class PageLine extends StatelessWidget {
@@ -39,6 +38,58 @@ class PageLine extends StatelessWidget {
   }
 }
 
+class JournalChoices extends StatelessWidget {
+  const JournalChoices({
+    super.key,
+    required this.labels,
+    required this.selected,
+    required this.onSelect,
+  });
+
+  final List<String> labels;
+  final int selected;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, bounds) {
+      final inks = context.inks;
+      const gap = 6.0;
+      final width =
+          (bounds.maxWidth - gap * (labels.length - 1)) / labels.length;
+      final stack = width < MediaQuery.textScalerOf(context).scale(14) * 6;
+      return Wrap(
+        spacing: gap,
+        runSpacing: gap,
+        children: [
+          for (final (index, label) in labels.indexed)
+            SizedBox(
+              width: stack ? bounds.maxWidth : width,
+              child: Semantics(
+                selected: selected == index,
+                inMutuallyExclusiveGroup: true,
+                child: OutlinedButton(
+                  onPressed: () => onSelect(index),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    minimumSize: const Size(0, 48),
+                    side: BorderSide(color: inks.text, width: 1.5),
+                    backgroundColor: selected == index ? inks.text : null,
+                    foregroundColor: selected == index ? inks.paper : inks.text,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                  child: Text(label),
+                ),
+              ),
+            ),
+        ],
+      );
+    },
+  );
+}
+
 class TrackLine extends StatelessWidget {
   const TrackLine({
     super.key,
@@ -70,12 +121,7 @@ class TrackLine extends StatelessWidget {
           border: Border(bottom: BorderSide(color: inks.line)),
         ),
         child: TextButton(
-          onPressed: onTap == null
-              ? null
-              : () {
-                  (current ? JournalSound.leaf : JournalSound.press).play();
-                  onTap!();
-                },
+          onPressed: onTap,
           style: TextButton.styleFrom(
             padding: const EdgeInsets.symmetric(vertical: 7),
             shape: const RoundedRectangleBorder(side: BorderSide.none),

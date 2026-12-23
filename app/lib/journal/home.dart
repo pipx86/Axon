@@ -37,7 +37,6 @@ class _JournalHomeState extends State<JournalHome> with WidgetsBindingObserver {
   late DateTime _now;
   Timer? _boundary;
   final _pointer = ValueNotifier<Offset?>(null);
-  final _music = JournalMusic();
   JournalSection _section = JournalSection.today;
   final _scroll = {JournalSection.today: ScrollController()};
 
@@ -109,7 +108,6 @@ class _JournalHomeState extends State<JournalHome> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    _music.foreground = state == AppLifecycleState.resumed;
     if (state == AppLifecycleState.resumed) setState(_syncDate);
   }
 
@@ -118,7 +116,6 @@ class _JournalHomeState extends State<JournalHome> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _boundary?.cancel();
     _pointer.dispose();
-    _music.dispose();
     for (final controller in _scroll.values) {
       controller.dispose();
     }
@@ -210,6 +207,7 @@ class _JournalHomeState extends State<JournalHome> with WidgetsBindingObserver {
       if (today.complete) {
         _open(ResultsPage(log: log, day: day));
       } else {
+        JournalSound.turnPage();
         _open(TrainingRun.daily(log: log, armor: widget.armor, day: day));
       }
     }
@@ -250,7 +248,6 @@ class _JournalHomeState extends State<JournalHome> with WidgetsBindingObserver {
                             children: [
                               _Header(
                                 width: width,
-                                music: _music,
                                 pointer: _pointer,
                                 streak: streak,
                                 stats: stats,
@@ -385,14 +382,12 @@ class _JournalHomeState extends State<JournalHome> with WidgetsBindingObserver {
 class _Header extends StatelessWidget {
   const _Header({
     required this.width,
-    required this.music,
     required this.pointer,
     required this.streak,
     required this.stats,
   });
   final double width;
   final ValueNotifier<Offset?> pointer;
-  final JournalMusic music;
   final int streak;
   final VoidCallback stats;
 
@@ -409,15 +404,12 @@ class _Header extends StatelessWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
-            JournalControls(music: music),
+            const JournalControls(),
             Flexible(
               child: Semantics(
                 label: 'Мой прогресс',
                 child: TextButton(
-                  onPressed: () {
-                    JournalSound.leaf.play();
-                    stats();
-                  },
+                  onPressed: stats,
                   style: TextButton.styleFrom(
                     minimumSize: const Size(48, 48),
                     padding: EdgeInsets.zero,

@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../design/motion.dart';
 import '../design/palette.dart';
-import '../design/sound.dart';
 
 enum JournalSection {
   today('Сегодня'),
@@ -80,10 +79,7 @@ class JournalTabs extends StatelessWidget {
       inMutuallyExclusiveGroup: true,
       button: true,
       child: InkWell(
-        onTap: () {
-          if (!active) JournalSound.leaf.play();
-          onSelect(section);
-        },
+        onTap: () => onSelect(section),
         hoverColor: inks.link.withValues(alpha: .08),
         focusColor: inks.link.withValues(alpha: .16),
         child: Padding(

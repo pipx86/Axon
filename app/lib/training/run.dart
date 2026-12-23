@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../design/sound.dart';
 import '../features/armor/armor.dart';
 import '../features/armor/issue.dart';
 import '../features/focus/focus.dart';
@@ -96,8 +97,9 @@ class _TrainingRunState extends State<TrainingRun> with WidgetsBindingObserver {
           return;
         }
         log!.record(day!, track, result);
+        final issue = log.edition(day);
+        if (!issue.complete) JournalSound.turnPage();
         setState(() {
-          final issue = log.edition(day);
           _justCompleted =
               issue.complete && identical(issue.attempts.last, result);
           if (!issue.complete) _prepare();

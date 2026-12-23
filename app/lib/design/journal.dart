@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import 'motion.dart';
 import 'palette.dart';
-import 'sound.dart';
 import 'wordmark.dart';
 
 class Caption extends StatelessWidget {
@@ -195,12 +194,7 @@ class IssueAction extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
     ),
-    onPressed: onPressed == null
-        ? null
-        : () {
-            JournalSound.leaf.play();
-            onPressed!();
-          },
+    onPressed: onPressed,
     child: Text(label),
   );
 }

@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../design/journal.dart';
 import '../../design/palette.dart';
 import '../../design/paper.dart';
-import '../../design/sound.dart';
 import '../../design/wordmark.dart';
 import 'album.dart';
 import 'stamp_art.dart';
@@ -54,7 +53,6 @@ class FocusLevels extends StatelessWidget {
     final color = active ? inks.link : inks.text;
     void select() {
       if (active) return;
-      JournalSound.press.play();
       onChanged(pace);
     }
 

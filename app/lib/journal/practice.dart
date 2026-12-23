@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../design/journal.dart';
 import '../design/palette.dart';
+import '../design/sound.dart';
 import '../features/armor/armor.dart';
 import '../features/armor/issue.dart';
 import '../features/focus/focus.dart';
@@ -86,8 +87,10 @@ class _PracticePageState extends State<PracticePage> {
     return true;
   }
 
-  void _open(Widget child) =>
-      Navigator.push(context, MaterialPageRoute<void>(builder: (_) => child));
+  void _open(Widget child) {
+    JournalSound.turnPage();
+    Navigator.push(context, MaterialPageRoute<void>(builder: (_) => child));
+  }
 
   @override
   Widget build(BuildContext context) => ListView(
@@ -126,49 +129,13 @@ class _PracticePageState extends State<PracticePage> {
       ] else ...[
         const Caption('Сложность'),
         const SizedBox(height: 10),
-        LayoutBuilder(
-          builder: (context, bounds) {
-            final stack =
-                bounds.maxWidth <
-                16 * MediaQuery.textScalerOf(context).scale(14);
-            return Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (var i = 1; i <= 3; i++)
-                  SizedBox(
-                    width: stack ? bounds.maxWidth : (bounds.maxWidth - 12) / 3,
-                    child: Semantics(
-                      selected: _level == i,
-                      child: OutlinedButton(
-                        onPressed: () => setState(() {
-                          _level = i;
-                          _case = 0;
-                        }),
-                        style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 2),
-                          minimumSize: const Size(0, 48),
-                          side: BorderSide(
-                            color: context.inks.text,
-                            width: 1.5,
-                          ),
-                          backgroundColor: _level == i
-                              ? context.inks.text
-                              : null,
-                          foregroundColor: _level == i
-                              ? context.inks.paper
-                              : context.inks.text,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                        ),
-                        child: Text(['Легко', 'Средне', 'Сложно'][i - 1]),
-                      ),
-                    ),
-                  ),
-              ],
-            );
-          },
+        JournalChoices(
+          labels: const ['Легко', 'Средне', 'Сложно'],
+          selected: _level - 1,
+          onSelect: (index) => setState(() {
+            _level = index + 1;
+            _case = 0;
+          }),
         ),
         const SizedBox(height: 10),
         Semantics(

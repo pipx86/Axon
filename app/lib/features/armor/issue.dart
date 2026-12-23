@@ -81,7 +81,7 @@ class _Page extends StatelessWidget {
       final progress = state.progress;
       final zone = state.zone;
       void select(Zone next) {
-        if (next != zone) JournalSound.press.play();
+        if (next != zone) JournalSound.answer();
         controller.select(next);
       }
 

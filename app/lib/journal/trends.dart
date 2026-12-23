@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../design/journal.dart';
 import '../design/palette.dart';
 import '../design/paper.dart';
-import '../design/sound.dart';
 import '../design/wordmark.dart';
 import '../features/focus/focus.dart';
 import '../training/exercise.dart';
@@ -67,7 +66,6 @@ class TrackLineup extends StatelessWidget {
       children: [
         InkWell(
           onTap: () {
-            JournalSound.leaf.play();
             final stats = TrackStats(history, track);
             Navigator.push(
               context,
@@ -152,7 +150,6 @@ class WeeklyLink extends StatelessWidget {
         .copyWith(color: InkColors.ink),
     child: InkWell(
       onTap: () {
-        JournalSound.leaf.play();
         Navigator.push(
           context,
           MaterialPageRoute<void>(
@@ -492,7 +489,6 @@ class _TrendPageState extends State<_TrendPage> {
         child: InkWell(
           onTap: () {
             if (active) return;
-            JournalSound.press.play();
             setState(() => _days = days);
           },
           child: Container(
@@ -522,7 +518,6 @@ class _TrendPageState extends State<_TrendPage> {
       child: InkWell(
         onTap: () {
           if (active) return;
-          JournalSound.press.play();
           setState(() => _levelNumber = level);
         },
         child: Container(

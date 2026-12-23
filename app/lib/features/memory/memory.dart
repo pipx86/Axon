@@ -160,7 +160,7 @@ class _MemoryExerciseState extends State<MemoryExercise> {
               selected: value == _selected,
               onSelect: () {
                 if (_selected == value) return;
-                JournalSound.press.play();
+                JournalSound.answer();
                 setState(() => _selected = value);
               },
             ),

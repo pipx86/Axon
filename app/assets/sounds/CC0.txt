@@ -1,13 +1,16 @@
-Звуки и музыка Axon
+Звуки Axon
 
-Обе работы опубликованы на OpenGameArt.org на условиях Creative Commons CC0 1.0 Universal. Используются локально, без обращения к сайту авторов.
+Три записи с Freesound, Creative Commons CC0 1.0 Universal.
 https://creativecommons.org/publicdomain/zero/1.0/
 https://creativecommons.org/publicdomain/zero/1.0/legalcode.en
 
-Kenney (www.kenney.nl), Interface Sounds 1.0 (2020)
-https://opengameart.org/content/interface-sounds
-Из kenney_interfaceSounds.zip: Audio/bong_001.ogg → press.wav, Audio/drop_003.ogg → leaf.wav. Снижены громкость и резкость высоких частот, смягчены начало и затухание; второй звук немного замедлен. Моно, 24 кГц.
+press.wav — Sahand11, Pencil on Paper (2023), отдельный штрих карандаша.
+https://freesound.org/people/Sahand11/sounds/716975/
 
-Music by Yoiyami (CC0), First Light Particles (2025)
-https://opengameart.org/content/first-light-particles-%E2%80%93-cc0-atmospheric-pianoambient-track
-first_light_particles_0.wav → first-light.mp3. Полная запись с приглушёнными краями диапазона, пониженной громкостью, плавным вступлением и затуханием. Стерео, 32 кГц.
+wood.wav — AidanSounds, Wooden Tap, касание деревянного стола.
+https://freesound.org/people/AidanSounds/sounds/704935/
+
+leaf.wav — sokworks, Page Turn (2026), страница блокнота.
+https://freesound.org/people/sokworks/sounds/860360/
+
+Из открытых HQ-превью взяты короткие фрагменты. Обработка: моно, 24 кГц, фильтрация, выравнивание громкости и плавные края. Записи включены в приложение, без сетевых обращений к Freesound.

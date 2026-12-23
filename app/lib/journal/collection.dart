@@ -58,7 +58,6 @@ class AlbumLink extends StatelessWidget {
         ? null
         : collectSheet(history, index ~/ _capacity)[index % _capacity];
     void open() {
-      JournalSound.leaf.play();
       if (onOpen case final select?) {
         select();
         return;
@@ -342,7 +341,7 @@ class _StampAlbumState extends State<StampAlbum> {
   late List<Keepsake> _marks = collectSheet(widget.history, _page);
 
   void _turn(int page) {
-    JournalSound.leaf.play();
+    JournalSound.turnPage();
     setState(() {
       _page = page;
       _marks = collectSheet(widget.history, page);
@@ -350,7 +349,6 @@ class _StampAlbumState extends State<StampAlbum> {
   }
 
   void _inspect(Keepsake mark) {
-    JournalSound.leaf.play();
     Navigator.push(
       context,
       MaterialPageRoute<void>(builder: (_) => _Postcard(mark)),

@@ -41,7 +41,7 @@ class _TimedFocusState extends State<TimedFocus> {
 
   void _answer(int index) {
     if (_choice != null || _album == null) return;
-    JournalSound.press.play();
+    JournalSound.answer();
     setState(() {
       _choice = index;
       if (index == _album![_index].target) _score++;
@@ -127,7 +127,6 @@ class _ComparisonState extends State<_Comparison> {
 
   void _select(bool copy) {
     if (copy == _copy) return;
-    JournalSound.press.play();
     setState(() => _copy = copy);
   }
 

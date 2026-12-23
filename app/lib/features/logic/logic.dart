@@ -45,7 +45,7 @@ class _LogicExerciseState extends State<LogicExercise> {
 
   void _select(int index) {
     if (_checked || index == _choice) return;
-    JournalSound.press.play();
+    JournalSound.answer();
     setState(() => _choice = index);
   }
 
