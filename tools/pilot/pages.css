@@ -24,12 +24,30 @@ button:active { transform:translateY(2px) }
 :focus-visible { outline:3px dashed var(--blue); outline-offset:3px }
 form { display:grid; gap:12px }
 form p { margin:0 }
+.choice { text-align:left; background:transparent; color:var(--ink); border-color:var(--blue); line-height:1.28 }
+.choice small { display:block; font-size:.84rem; margin-top:4px; font-weight:400 }
+.privacy summary { display:flex; justify-content:space-between; color:var(--blue); font-weight:bold }
+.privacy p { font-size:.9rem; margin-bottom:12px }
+.privacy button { width:100% }
+.reader form { grid-template-columns:minmax(0,1fr) }
+.reader .rule { margin-top:4px }
 hr, .rule { border:0; border-top:2px solid var(--ink); padding-top:16px; margin:20px 0 0 }
 .tag { display:block; color:var(--blue); margin-bottom:6px }
 .error { font-weight:bold; color:#962705 }
 .error:empty { display:none }
 .actions { display:flex; flex-wrap:wrap; gap:10px; align-items:center }
 .actions button { flex:auto }
+.editor { max-width:1060px }
+#sections { display:flex; flex-wrap:wrap; gap:0 12px; margin:18px 0 2px }
+#sections button { border:0; border-radius:0; border-bottom:4px solid transparent; padding:6px 3px; font-size:.94rem; min-height:46px; color:var(--ink); background:none }
+#sections button[aria-pressed=true] { border-color:var(--orange); color:var(--blue) }
+#sections button:hover { color:var(--blue) }
+.editor .rule { margin-bottom:12px }
+#roster td, #roster th { overflow-wrap:anywhere; padding-right:4px }
+#roster table { font-size:.9rem; table-layout:fixed }
+#roster th:first-child { width:46% }
+#roster td:not(:first-child), #roster th:not(:first-child) { text-align:right }
+@media (max-width:500px) { #roster th { font-size:.68rem } #roster table { font-size:.78rem } #roster summary { gap:5px } #sections button { font-size:.87rem } }
 #signin { max-width:490px }
 #ticket { border:2px dashed var(--ink); padding:16px; margin:20px 0 }
 #ticket input { font: bold 1rem monospace; margin-bottom:12px }

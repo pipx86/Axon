@@ -10,6 +10,7 @@ import '../features/memory/memory.dart';
 import '../journal/results.dart';
 import 'exercise.dart';
 import 'journal_log.dart';
+import 'pilot.dart';
 
 /// One route per sitting. A day is pinned at entry even if midnight passes.
 class TrainingRun extends StatefulWidget {
@@ -79,6 +80,9 @@ class _TrainingRunState extends State<TrainingRun> with WidgetsBindingObserver {
         (track == Track.logic ? log!.investigationSeed(day!, level) : day);
     _plane = seed == null;
     if (_plane) widget.armor!.openCover();
+    final task = track == Track.logic && seed != null
+        ? 1 + seed % casesPerLevel(level)
+        : 0;
     late final ExerciseSession next;
     next = ExerciseSession(
       track: track,
@@ -93,11 +97,15 @@ class _TrainingRunState extends State<TrainingRun> with WidgetsBindingObserver {
         final result = Attempt(next.level, score, seconds);
         _session = null;
         if (practice != null) {
+          Pilot.stage(next, task, score: score, seconds: seconds);
           setState(() => _practiceResult = result);
           return;
         }
         log!.record(day!, track, result);
         final issue = log.edition(day);
+        if (identical(issue.attempts[track.index], result)) {
+          Pilot.stage(next, task, score: score, seconds: seconds);
+        }
         if (!issue.complete) JournalSound.turnPage();
         setState(() {
           _justCompleted =
@@ -107,6 +115,7 @@ class _TrainingRunState extends State<TrainingRun> with WidgetsBindingObserver {
       },
     );
     _session = next;
+    Pilot.stage(next, task);
     _elapsed
       ..reset()
       ..start();

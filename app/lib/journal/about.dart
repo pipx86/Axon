@@ -6,10 +6,11 @@ import '../design/palette.dart';
 import '../design/paper.dart';
 import '../features/armor/armor.dart';
 import '../training/journal_log.dart';
+import '../training/pilot.dart';
 import 'components.dart';
 import 'format.dart';
 
-const _version = '1.3.0-dev.5 (19)';
+const _version = '1.3.0-dev.6 (20)';
 
 class AboutAxon extends StatelessWidget {
   const AboutAxon({super.key, required this.log, required this.armor});
@@ -80,12 +81,21 @@ class AboutAxon extends StatelessWidget {
         const Caption('Твои данные'),
         const SizedBox(height: 12),
         const Text(
-          'На устройстве хранятся даты занятий, уровни, версия правил, число верных ответов, время, выводы выпусков и отметка из архива. Альбом и графики собираются из истории выпусков. Отдельные ответы и имя не сохраняются. Нет аккаунта, рекламы, трекеров или облачной синхронизации.',
+          'История, уровни, результаты, выводы и архивная отметка хранятся на устройстве. После очистки данных или смены браузера они могут исчезнуть. Облачной синхронизации нет.',
         ),
         const SizedBox(height: 12),
-        const Text(
-          'В браузере данные привязаны к адресу сайта. После очистки, смены адреса или закрытия приватной вкладки они могут исчезнуть. Веб-сервер получает запросы загрузки файлов, но не результаты занятий.',
-        ),
+        if (Pilot.changeChoice case final change?) ...[
+          const Text(
+            'По личному приглашению можно делиться временем или также статистикой заданий, функций и работы приложения. Замеры доступны автору по номеру приглашения до 30 дней. Удаление прогресса на устройстве их не стирает.',
+          ),
+          TextButton(
+            onPressed: change,
+            child: const Text('Изменить выбор или удалить замеры'),
+          ),
+        ] else
+          const Text(
+            'В этом окне статистика занятий и времени не отправляется. Изменить выбор и удалить прежние замеры можно по ссылке личного входа.',
+          ),
         const SizedBox(height: 22),
         IssueAction(
           'Подготовить отзыв',

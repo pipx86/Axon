@@ -118,10 +118,11 @@ await localPilot(invitation, async (asset, api) => {
     const result = await api('/join', status, { 'content-type': 'application/x-www-form-urlencoded' },
       new URLSearchParams({ mode, code }).toString());
     if (status !== 303) return;
-    assert.equal(result.location, mode === 'timed' ? '/read' : '/');
+    assert.equal(result.location, ['timed','analytics'].includes(mode) ? '/read' : '/');
     const [set] = result['set-cookie'];
     assert.match(set, /^__Host-axon=.*; Secure; HttpOnly; SameSite=Lax; Path=\//);
-    return { cookie: set.split(';')[0] };
+    const cookie = set.split(';')[0];
+    return { cookie, 'x-axon-grant': cookie.split('.').at(-1) };
   };
   await asset('/', 401);
   await asset('/', 200, auth);
@@ -146,6 +147,7 @@ await localPilot(invitation, async (asset, api) => {
   await tick(await join(second.code, 'timed'), 0, 403);
   const edition = await api('/read', 200, timed, undefined, 'GET');
   assert.match(edition.text, /src="\/meter\.js"/);
+  assert.doesNotMatch(edition.text, /data-build=/);
   await asset('/main.dart.js', 200, timed);
   await asset('/meter.js', 200, timed);
   assert.deepEqual((await action('list')).visits, []);
@@ -161,11 +163,52 @@ await localPilot(invitation, async (asset, api) => {
   assert.deepEqual(report.visits, before);
   assert.deepEqual(Object.keys(report.guests[0]).sort(), ['expires','id']);
   assert.deepEqual(Object.keys(report.visits[0]).sort(), ['guest','ms','started']);
+  const stats = {
+    build:20, os:'ios', browser:'safari', width:'phone', load:845, errors:0, frames:12, slow:1,
+    features:{album:1}, stages:[{mode:'day', track:'focus', task:0, level:2,
+      starts:1, ends:1, correct:2, total:3, seconds:48}],
+    stamps:[{mode:'day', level:2, motif:1, detail:'large', seen:1, misses:0}],
+  };
+  const upload = (user, revision, data, status) => api('/visit', status, {
+    ...user, 'content-type':'application/json', 'x-axon-visit':tag + 1500,
+  }, JSON.stringify({revision, stats:data}));
+  await upload(timed, 1, stats, 403);
+  const extended = await join(ticket.code, 'analytics');
+  const personal = await api('/read', 200, extended, undefined, 'GET');
+  assert.match(personal.text, /data-build="[0-9]+"/);
+  await tick(timed, 1200, 403);
+  await upload({...extended, 'x-axon-grant': timed['x-axon-grant']}, 1, stats, 403);
+  await upload(extended, 2, {...stats, text:'not allowed'}, 400);
+  await upload(extended, 2, {...stats, features:{unknown:1}}, 400);
+  await upload(extended, 2, {...stats, stages:[{...stats.stages[0], correct:4}]}, 400);
+  await upload(extended, 2, {...stats, stamps:[{...stats.stamps[0], motif:15}]}, 400);
+  await upload(extended, 2, stats, 204);
+  await upload(extended, 2, stats, 204);
+  await upload(extended, 1, {...stats, features:{}}, 204);
+  assert.deepEqual((await action('list')).visits[0].stats, stats);
+  const privateAgain = await join(ticket.code, 'private');
+  await upload(extended, 3, stats, 403);
+  await asset('/', 200, privateAgain);
+  assert.equal((await action('list')).visits.length, 1);
+  const erased = await join(ticket.code, 'erase');
+  await asset('/', 200, erased);
+  await api('/read', 303, erased, undefined, 'GET');
+  await upload(extended, 4, stats, 403);
+  assert.deepEqual((await action('list')).visits, []);
+  const fresh = await join(ticket.code, 'analytics');
+  await upload(fresh, 1, stats, 204);
+  assert.equal((await action('list')).visits.length, 1);
   const after = await action(`remove/${ticket.id}`);
   assert.deepEqual(after.visits, []);
   assert.equal(after.guests.length, 1);
   await tick(timed, 0, 403);
+  await upload(fresh, 2, stats, 403);
   await join(ticket.code, 'private', 403);
   await asset('/main.dart.js', 401, { ...timed, [key]: tags.get('/main.dart.js') });
+  const legacy = {cookie:`__Host-axon=timed.${(await action('issue')).ticket.code}`};
+  const oldPage = await api('/read', 200, legacy, undefined, 'GET');
+  assert.doesNotMatch(oldPage.text, /data-build=/);
+  await api('/owner', 200, {}, undefined, 'GET');
+  await api('/join', 200, {}, undefined, 'GET');
   console.log('Проверены личный и обычный вход, согласие, доступ владельца, время, отзыв и удаление.');
 }, ownerKey);

@@ -9,6 +9,7 @@ import '../design/sound.dart';
 import '../features/focus/album.dart';
 import '../features/focus/stamp_art.dart';
 import '../training/journal_log.dart';
+import '../training/pilot.dart';
 import 'components.dart';
 import 'cover_art.dart';
 import 'format.dart';
@@ -65,6 +66,7 @@ class AlbumLink extends StatelessWidget {
         select();
         return;
       }
+      Pilot.feature('album');
       Navigator.push(
         context,
         MaterialPageRoute<void>(
@@ -351,6 +353,7 @@ class _StampAlbumState extends State<StampAlbum> {
   }
 
   void _inspect(Keepsake mark) {
+    Pilot.feature('stamp');
     Navigator.push(
       context,
       MaterialPageRoute<void>(builder: (_) => _Postcard(mark)),

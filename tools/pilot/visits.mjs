@@ -22,6 +22,15 @@ export class Visits extends DurableObject {
         session TEXT NOT NULL, started INTEGER NOT NULL, ms INTEGER NOT NULL,
         PRIMARY KEY (guest, session)
       );
+      CREATE TABLE IF NOT EXISTS choices (
+        guest INTEGER PRIMARY KEY REFERENCES guests(id) ON DELETE CASCADE,
+        mode TEXT NOT NULL, grantId TEXT NOT NULL, chosen INTEGER
+      );
+      CREATE TABLE IF NOT EXISTS snapshots (
+        guest INTEGER NOT NULL, session TEXT NOT NULL, revision INTEGER NOT NULL,
+        stats TEXT NOT NULL, PRIMARY KEY (guest, session),
+        FOREIGN KEY (guest, session) REFERENCES visits(guest, session) ON DELETE CASCADE
+      );
     `);
   }
 
@@ -50,20 +59,44 @@ export class Visits extends DurableObject {
 
   guest(digest) {
     const [guest] = this.sql.exec(
-      'SELECT id, expires FROM guests WHERE digest = ? AND expires > ?', digest, Date.now(),
+      `SELECT id, expires, mode, grantId FROM guests LEFT JOIN choices ON guest = id
+        WHERE digest = ? AND expires > ?`, digest, Date.now(),
     );
     return guest ?? null;
   }
 
-  record(digest, id, session, ms) {
+  choose(digest, mode) {
     const guest = this.guest(digest);
-    if (guest?.id !== id) return false;
+    if (!guest || !['private', 'timed', 'analytics', 'erase'].includes(mode)) return null;
+    // A previous page must not send old counters with a newly selected cookie.
+    const grantId = crypto.randomUUID();
+    this.ctx.storage.transactionSync(() => {
+      if (mode === 'erase') this.sql.exec('DELETE FROM visits WHERE guest = ?', guest.id);
+      this.sql.exec(`INSERT OR REPLACE INTO choices (guest, mode, grantId, chosen)
+        VALUES (?, ?, ?, ?)`, guest.id, mode === 'erase' ? 'private' : mode,
+        grantId, mode === 'analytics' || mode === 'timed' ? Date.now() : null);
+    });
+    return { expires: guest.expires, grantId };
+  }
+
+  record(digest, id, session, ms, mode, grantId, snapshot) {
+    const guest = this.guest(digest);
+    if (!guest || guest.id !== id || !['timed', 'analytics'].includes(mode)) return false;
+    // Pre-analytics invitations had no choice row and allow time only.
+    if ((guest.mode ?? 'timed') !== mode || (guest.grantId ?? '') !== grantId ||
+        (snapshot && mode !== 'analytics')) return false;
     const now = Date.now();
     // Cumulative durations make retries, pagehide and reordered ticks idempotent.
     // Never let an untrusted client backdate a visit or add more than wall time.
     this.sql.exec(`INSERT INTO visits (guest, session, started, ms) VALUES (?, ?, ?, 0)
       ON CONFLICT(guest, session) DO UPDATE SET ms = max(ms, min(?, ? - started))`,
-      id, session, now, ms, now);
+        id, session, now, ms, now);
+    if (snapshot) {
+      this.sql.exec(`INSERT INTO snapshots (guest, session, revision, stats) VALUES (?, ?, ?, ?)
+        ON CONFLICT(guest, session) DO UPDATE SET revision=excluded.revision, stats=excluded.stats
+        WHERE excluded.revision > snapshots.revision`,
+        id, session, snapshot.revision, JSON.stringify(snapshot.stats));
+    }
     return true;
   }
 
@@ -71,8 +104,12 @@ export class Visits extends DurableObject {
     const now = Date.now();
     return {
       guests: this.sql.exec('SELECT id, expires FROM guests WHERE expires > ? ORDER BY id DESC', now).toArray(),
-      visits: this.sql.exec(`SELECT guest, started, ms FROM visits JOIN guests ON guest = guests.id
-        WHERE expires > ? ORDER BY started DESC`, now).toArray(),
+      visits: this.sql.exec(`SELECT visits.guest, started, ms, stats FROM visits
+        JOIN guests ON visits.guest = guests.id LEFT JOIN snapshots
+        ON visits.guest = snapshots.guest AND visits.session = snapshots.session
+        WHERE expires > ? ORDER BY started DESC`, now).toArray()
+        .map(({guest, started, ms, stats}) => stats
+          ? {guest, started, ms, stats: JSON.parse(stats)} : {guest, started, ms}),
     };
   }
 }

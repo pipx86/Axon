@@ -7,6 +7,7 @@ import '../design/wordmark.dart';
 import '../features/focus/focus.dart';
 import '../training/exercise.dart';
 import '../training/journal_log.dart';
+import '../training/pilot.dart';
 import '../training/statistics.dart';
 import 'collection.dart';
 import 'components.dart';
@@ -66,6 +67,7 @@ class TrackLineup extends StatelessWidget {
       children: [
         InkWell(
           onTap: () {
+            Pilot.feature('graph');
             final stats = TrackStats(history, track);
             Navigator.push(
               context,
@@ -150,6 +152,7 @@ class WeeklyLink extends StatelessWidget {
         .copyWith(color: InkColors.ink),
     child: InkWell(
       onTap: () {
+        Pilot.feature('weekly');
         Navigator.push(
           context,
           MaterialPageRoute<void>(
@@ -288,15 +291,15 @@ class _WeeklyPage extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 20),
-                  IssueAction(
-                    'Открыть итоги дня',
-                    () => Navigator.push(
+                  IssueAction('Открыть итоги дня', () {
+                    Pilot.feature('history');
+                    Navigator.push(
                       context,
                       MaterialPageRoute<void>(
                         builder: (_) => ResultsPage(log: log, day: latest.day),
                       ),
-                    ),
-                  ),
+                    );
+                  }),
                 ],
               ],
             ),

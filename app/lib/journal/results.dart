@@ -7,6 +7,7 @@ import '../design/palette.dart';
 import '../design/paper.dart';
 import '../training/exercise.dart';
 import '../training/journal_log.dart';
+import '../training/pilot.dart';
 import 'collection.dart';
 import 'components.dart';
 import 'format.dart';
@@ -92,7 +93,10 @@ class _StagesState extends State<_Stages> {
           expanded: _expanded,
           button: true,
           child: InkWell(
-            onTap: () => setState(() => _expanded = !_expanded),
+            onTap: () {
+              if (!_expanded) Pilot.feature('review');
+              setState(() => _expanded = !_expanded);
+            },
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 50),
               child: Row(

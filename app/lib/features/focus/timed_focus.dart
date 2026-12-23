@@ -6,6 +6,7 @@ import '../../design/journal.dart';
 import '../../design/palette.dart';
 import '../../design/sound.dart';
 import '../../training/exercise.dart';
+import '../../training/pilot.dart';
 import 'album.dart';
 import 'focus.dart';
 
@@ -42,6 +43,16 @@ class _TimedFocusState extends State<TimedFocus> {
   void _answer(int index) {
     if (_choice != null || _album == null) return;
     JournalSound.answer();
+    if (widget.session case final session?) {
+      final round = _album![_index];
+      final original = round.original[round.target];
+      Pilot.stamp(
+        session,
+        original.motif.index,
+        original.large != round.replacement.large,
+        round.target != index,
+      );
+    }
     setState(() {
       _choice = index;
       if (index == _album![_index].target) _score++;
@@ -127,6 +138,7 @@ class _ComparisonState extends State<_Comparison> {
 
   void _select(bool copy) {
     if (copy == _copy) return;
+    Pilot.feature('compare');
     setState(() => _copy = copy);
   }
 

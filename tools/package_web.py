@@ -70,7 +70,8 @@ def main():
     with ZipFile(target, 'w', compression=ZIP_DEFLATED) as bundle:
         if pilot:
             for name in ('access.mjs', 'wrangler.jsonc', 'check.mjs', 'visits.mjs',
-                         'entries.mjs', 'pages.css', 'owner.html', 'join.html'):
+                         'entries.mjs', 'stats.mjs', 'report.js', 'panels.js', 'pages.css',
+                         'owner.html', 'join.html'):
                 bundle.write(ROOT / 'tools' / 'pilot' / name, name)
             bundle.write(ROOT / 'tools' / 'pilot' / 'meter.js', 'web/meter.js')
         else:

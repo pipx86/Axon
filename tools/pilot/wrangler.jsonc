@@ -6,7 +6,7 @@
   "preview_urls": false,
   "observability": { "enabled": false },
   "rules": [
-    { "type": "Text", "globs": ["**/*.html", "**/*.css"], "fallthrough": true }
+    { "type": "Text", "globs": ["**/*.html", "**/*.css", "**/report.js", "**/panels.js"], "fallthrough": true }
   ],
   "durable_objects": {
     "bindings": [{ "name": "VISITS", "class_name": "Visits" }]

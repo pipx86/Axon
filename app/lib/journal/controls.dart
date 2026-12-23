@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../design/journal.dart';
 import '../design/palette.dart';
 import '../design/preferences.dart';
+import '../training/pilot.dart';
 
 class JournalControls extends StatelessWidget {
   const JournalControls({super.key});
@@ -12,14 +13,17 @@ class JournalControls extends StatelessWidget {
     tooltip: 'Звук и оформление',
     color: InkColors.cream,
     icon: const Icon(Icons.tune_rounded),
-    onPressed: () => showModalBottomSheet<void>(
-      context: context,
-      useSafeArea: true,
-      isScrollControlled: true,
-      constraints: const BoxConstraints(maxWidth: 440),
-      shape: const RoundedRectangleBorder(),
-      builder: (_) => const _Controls(),
-    ),
+    onPressed: () {
+      Pilot.feature('settings');
+      showModalBottomSheet<void>(
+        context: context,
+        useSafeArea: true,
+        isScrollControlled: true,
+        constraints: const BoxConstraints(maxWidth: 440),
+        shape: const RoundedRectangleBorder(),
+        builder: (_) => const _Controls(),
+      );
+    },
   );
 }
 
@@ -35,6 +39,7 @@ class _ControlsState extends State<_Controls> {
 
   Future<void> _change(ReaderOptions option, bool value) async {
     if (option.value == value) return;
+    if (value) Pilot.feature(option == ReaderOptions.night ? 'night' : 'sound');
     try {
       await option.save(value);
     } on Exception {

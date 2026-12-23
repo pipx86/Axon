@@ -5,18 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#193ed3">
   <link rel="icon" href="data:,">
-  <title>Axon — посещения</title>
+  <title>Axon — аналитика пилота</title>
   <style>/*STYLE*/</style>
 </head>
-<body>
+<body class="editor">
   <header><strong>axon</strong><span>Редакция / Закрытый тест</span></header>
   <main>
-    <h1>Посещения</h1>
+    <h1>Аналитика пилота</h1>
     <p id="error" role="alert" class="error"></p>
     <form id="signin" method="post" action="/owner">
       <label for="secret">Ключ владельца</label>
       <input type="password" id="secret" required autocomplete="current-password" maxlength="128">
-      <button>Открыть журнал посещений</button>
+      <button>Открыть панель</button>
       <small>Это не пароль от выпуска. Не пересылай ключ участникам. Сеанс закроется через 15 минут.</small>
     </form>
     <section id="panel" hidden>
@@ -38,13 +38,25 @@
         </div>
         <small id="copied" role="status"></small>
       </section>
+      <nav id="sections" aria-label="Аналитика">
+        <button data-section="overview">Обзор</button>
+        <button data-section="people">Тестировщики</button>
+        <button data-section="retention">Возвраты</button>
+        <button data-section="tasks">Задания</button>
+        <button data-section="tech">Техника</button>
+      </nav>
+      <div id="insights"></div>
+      <section data-panel="people" hidden>
       <p class="rule"><b>По приглашениям</b> · <small id="zone"></small></p>
       <div id="roster"></div>
-      <p class="note rule">Нажми на номер, чтобы увидеть каждый визит. Считаем время видимой вкладки с момента загрузки журнала, не внимание человека. Обновление страницы или возврат после 30 минут в фоне — новый визит. Длительность обновляется примерно раз в 15 секунд и при сворачивании; при потере сети часть времени может не попасть в отчёт.</p>
-      <p class="note">Общий вход и режим без учёта здесь не видны. Отсутствие записей не значит, что человек не заходил. Приглашение и его история удаляются через 30 дней после выдачи.</p>
+      </section>
+      <p class="note rule">Считаем время видимой вкладки с момента загрузки журнала, не внимание человека. Обновление страницы или возврат после 30 минут в фоне — новый визит. Длительность обновляется примерно раз в 15 секунд и при сворачивании; при потере сети часть замеров может не попасть в отчёт.</p>
+      <p class="note">Общий вход и режим без учёта здесь не видны. Отсутствие записи не значит, что человек не заходил. Статистика заданий доступна только с отдельного согласия. Возврат после напоминания тоже виден как визит. Приглашение и его история удаляются через 30 дней после выдачи или раньше при отзыве кода.</p>
     </section>
   </main>
   <script>
+    /*REPORT*/
+    /*PANELS*/
     const el = id => document.getElementById(id);
     const date = new Intl.DateTimeFormat('ru-RU', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit'});
     const number = id => `№ ${String(id).padStart(2, '0')}`;
@@ -55,6 +67,50 @@
       return (s >= 3600 ? `${Math.floor(s/3600)} ч ` : '') + (s >= 60 ? `${Math.floor(s/60)%60} мин ` : '') + `${s%60} с`;
     }
     let key = '', timeout, pending;
+    let reportData, selectedBuild = 0, current = 'overview';
+    function select(name) {
+      current = name;
+      for (const section of document.querySelectorAll('[data-panel]')) {
+        section.hidden = section.dataset.panel !== name;
+      }
+      for (const button of el('sections').children) {
+        button.setAttribute('aria-pressed', String(button.dataset.section === name));
+      }
+    }
+    for (const button of el('sections').children) {
+      button.onclick = () => select(button.dataset.section);
+    }
+    function describe(item, person) {
+      const line = text => {
+        const p = document.createElement('p');
+        p.textContent = text;
+        p.className = 'note';
+        item.append(p);
+      };
+      line(`Первый вход ${date.format(person.first)} · Дней с визитом: ${person.days} · Подряд до ${person.streak} дн. (UTC) · Средний визит: ${duration(person.ms / person.sessions)}`);
+      if (!person.extended) return line('Нет расширенной статистики этой сборки.');
+      line(person.tech.map(t => `${deviceLabel(t)} · ${t.sessions} виз.`).join(' / '));
+      const completed = person.stages.reduce((n,r) => r.mode === 'day' && r.track === 'logic' ? n + r.ends : n, 0);
+      const practice = person.stages.reduce((n,r) => r.mode === 'practice' ? n + r.starts : n, 0);
+      line(`За время замеров: завершено выпусков и получено марок — ${completed}, стартов практики — ${practice}.`);
+      if (person.stages.length) {
+        const table = document.createElement('table');
+        table.innerHTML = '<thead><tr><th>Этап</th><th>Финиш / старт</th><th>Верно</th></tr></thead>';
+        const body = table.createTBody();
+        for (const stage of person.stages) {
+          const tr = body.insertRow();
+          const title = {focus:'Внимание',memory:'Память',logic:'Логика'}[stage.track];
+          const task = stage.track !== 'logic' ? '' : stage.task ? ` · дело ${stage.task}` : ' · броня';
+          const mode = stage.mode === 'day' ? 'Выпуск' : 'Практика';
+          tr.insertCell().textContent = `${mode} · ${title} · ур. ${stage.level}${task}`;
+          tr.insertCell().textContent = `${stage.ends} / ${stage.starts}`;
+          tr.insertCell().textContent = stage.total ? `${stage.correct} / ${stage.total}` : '—';
+        }
+        item.append(table);
+      }
+      const features = Object.entries(person.features);
+      if (features.length) line(features.map(([code,v]) => `${featureNames[code]}: ${v.hits}`).join(' · '));
+    }
     function hideTicket() {
       el('ticket').hidden = true;
       el('code').value = el('copied').textContent = '';
@@ -65,19 +121,27 @@
       clearTimeout(timeout);
       pending?.abort();
       el('roster').replaceChildren();
+      el('insights').replaceChildren();
+      reportData = null;
+      selectedBuild = 0;
+      current = 'overview';
       hideTicket();
       el('panel').hidden = true;
       el('signin').hidden = false;
     }
-    function show({guests,visits}) {
+    function drawReport(build) {
+      const {guests, visits} = reportData;
+      const {people,all} = renderPanels(reportData, build);
+      selectedBuild = Number(el('insights').querySelector('select')?.value || 0);
+      select(current);
       const expanded = new Set([...document.querySelectorAll('details[open]')].map(d => d.id));
       const byGuest = new Map(guests.map(g => [g.id, []]));
       for (const visit of visits) byGuest.get(visit.guest).push(visit);
-      el('total').textContent = `Приглашений: ${guests.length} · С визитами: ${new Set(visits.map(v=>v.guest)).size} · Визитов: ${visits.length}`;
+      el('total').textContent = `Приглашений: ${guests.length} · С визитами: ${all.readers} · Визитов: ${all.sessions}`;
       el('zone').textContent = `Время: ${date.resolvedOptions().timeZone}`;
       el('roster').replaceChildren();
       if (!guests.length) el('roster').textContent = 'Пока нет личных приглашений.';
-      for (const {id, expires} of guests) {
+      for (const [i,{id, expires}] of guests.entries()) {
         const rows = byGuest.get(id);
         const item = document.createElement('details');
         item.id = `guest${id}`;
@@ -94,12 +158,14 @@
         summary.append(name, info, time);
         item.append(summary);
         if (rows.length) {
+          describe(item, people[i]);
           const table = document.createElement('table');
-          table.innerHTML = '<thead><tr><th>Вход</th><th>На экране</th></tr></thead>';
+          table.innerHTML = '<thead><tr><th>Вход</th><th>Сборка</th><th>На экране</th></tr></thead>';
           const body = table.createTBody();
           for (const visit of rows) {
             const row = body.insertRow();
             row.insertCell().textContent = date.format(visit.started);
+            row.insertCell().textContent = visit.stats ? `№ ${visit.stats.build}` : '—';
             row.insertCell().textContent = duration(visit.ms);
           }
           item.append(table);
@@ -145,7 +211,8 @@
           el('issue').disabled = true;
         }
         if (action.startsWith('remove/')) hideTicket();
-        show(data);
+        reportData = {guests:data.guests, visits:data.visits};
+        drawReport(selectedBuild);
       } catch (error) {
         if (error.name !== 'AbortError') el('error').textContent = 'Нет ответа от сервера. Обнови список перед повторным действием.';
       } finally { pending = undefined; }

@@ -4,6 +4,7 @@ import '../design/journal.dart';
 import '../design/palette.dart';
 import '../training/exercise.dart';
 import '../training/journal_log.dart';
+import '../training/pilot.dart';
 import '../training/statistics.dart';
 import 'collection.dart';
 import 'components.dart';
@@ -99,7 +100,10 @@ class ProfilePage extends StatelessWidget {
             const Caption('Последние выпуски'),
             for (final item in history.take(7))
               InkWell(
-                onTap: () => open(ResultsPage(log: log, day: item.day)),
+                onTap: () {
+                  Pilot.feature('history');
+                  open(ResultsPage(log: log, day: item.day));
+                },
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   child: Row(

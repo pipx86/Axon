@@ -12,6 +12,7 @@ import '../features/armor/armor.dart';
 import '../features/focus/stamp_art.dart';
 import '../training/exercise.dart';
 import '../training/journal_log.dart';
+import '../training/pilot.dart';
 import '../training/run.dart';
 import 'about.dart';
 import 'collection.dart';
@@ -60,6 +61,7 @@ class _JournalHomeState extends State<JournalHome> with WidgetsBindingObserver {
       Navigator.pop(context);
       return;
     }
+    Pilot.feature(section.name);
     if (_section == JournalSection.today) {
       // One Back to the cover, no matter how many sections were visited.
       ModalRoute.of(context)!.addLocalHistoryEntry(
@@ -209,6 +211,7 @@ class _JournalHomeState extends State<JournalHome> with WidgetsBindingObserver {
     void stats() => _select(JournalSection.progress);
     void start() {
       if (today.complete) {
+        Pilot.feature('history');
         _open(ResultsPage(log: log, day: day));
       } else {
         JournalSound.turnPage();
@@ -423,7 +426,10 @@ class _Header extends StatelessWidget {
       Wordmark(
         width: width * .28,
         gaze: pointer,
-        onEye: () => openEye(context),
+        onEye: () {
+          Pilot.feature('eye');
+          openEye(context);
+        },
       ),
       const SizedBox(width: 8),
       Expanded(
