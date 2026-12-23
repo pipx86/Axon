@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../design/journal.dart';
+import '../design/motion.dart';
 import '../design/palette.dart';
 import '../design/paper.dart';
 import '../design/sound.dart';
@@ -11,10 +12,12 @@ import '../features/armor/armor.dart';
 import '../training/exercise.dart';
 import '../training/journal_log.dart';
 import '../training/run.dart';
+import 'about.dart';
 import 'collection.dart';
 import 'components.dart';
 import 'cover_art.dart';
 import 'format.dart';
+import 'navigation.dart';
 import 'practice.dart';
 import 'profile.dart';
 import 'results.dart';
@@ -32,6 +35,60 @@ class _JournalHomeState extends State<JournalHome> with WidgetsBindingObserver {
   late DateTime _now;
   Timer? _boundary;
   final _pointer = ValueNotifier<Offset?>(null);
+  JournalSection _section = JournalSection.today;
+  final _scroll = {JournalSection.today: ScrollController()};
+
+  void _select(JournalSection section) {
+    if (section == _section) {
+      final controller = _scroll[section]!;
+      if (!controller.hasClients || controller.offset == 0) return;
+      if (mobileWeb || MediaQuery.disableAnimationsOf(context)) {
+        controller.jumpTo(0);
+      } else {
+        controller.animateTo(
+          0,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+        );
+      }
+      return;
+    }
+    if (section == JournalSection.today) {
+      Navigator.pop(context);
+      return;
+    }
+    if (_section == JournalSection.today) {
+      // One Back to the cover, no matter how many sections were visited.
+      ModalRoute.of(context)!.addLocalHistoryEntry(
+        LocalHistoryEntry(
+          onRemove: () => setState(() => _section = JournalSection.today),
+        ),
+      );
+    }
+    setState(() {
+      _scroll.putIfAbsent(section, ScrollController.new);
+      _section = section;
+    });
+  }
+
+  Future<void> _about() async {
+    final cleared = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AboutAxon(log: widget.log, armor: widget.armor),
+      ),
+    );
+    if (!mounted || cleared != true) return;
+    returnToJournal(context);
+    setState(() {
+      for (final controller in _scroll.values) {
+        controller.dispose();
+      }
+      _scroll
+        ..clear()
+        ..[JournalSection.today] = ScrollController();
+    });
+  }
 
   @override
   void initState() {
@@ -57,6 +114,9 @@ class _JournalHomeState extends State<JournalHome> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _boundary?.cancel();
     _pointer.dispose();
+    for (final controller in _scroll.values) {
+      controller.dispose();
+    }
     super.dispose();
   }
 
@@ -67,224 +127,250 @@ class _JournalHomeState extends State<JournalHome> with WidgetsBindingObserver {
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: widget.log,
-    builder: (context, _) {
-      final log = widget.log;
-      final day = dayOf(_now);
-      final today = log.edition(day);
-      final count = today.attempts.length;
-      final streak = log.streak(day);
-      final firstCase = log.firstCase(day);
-      final title = [
-        'Смотри\nв оба',
-        'Запомни\nдетали',
-        'Проверь\nверсию',
-        'До\nзавтра!',
-      ][count];
-      final greeting = switch (_now.hour) {
-        < 6 => 'Доброй ночи',
-        < 12 => 'Доброе утро',
-        < 18 => 'Добрый день',
-        _ => 'Добрый вечер',
-      };
-      void stats() =>
-          _open(ProfilePage(log: log, armor: widget.armor, day: day));
-      void start() {
-        if (today.complete) {
-          _open(ResultsPage(log: log, day: day));
-        } else {
-          _open(TrainingRun.daily(log: log, armor: widget.armor, day: day));
-        }
+  Widget build(BuildContext context) {
+    final day = dayOf(_now);
+    final log = widget.log;
+    return Paper(
+      background: _section == JournalSection.today
+          ? InkColors.blue
+          : InkColors.cream,
+      footer: JournalTabs(current: _section, onSelect: _select),
+      child: IndexedStack(
+        index: _section.index,
+        sizing: StackFit.expand,
+        children: [
+          for (final section in JournalSection.values)
+            if (_scroll[section] case final controller?)
+              TickerMode(
+                enabled: _section == section,
+                child: PrimaryScrollController(
+                  controller: controller,
+                  child: switch (section) {
+                    JournalSection.today => ListenableBuilder(
+                      listenable: log,
+                      builder: (context, _) => _cover(context, day),
+                    ),
+                    JournalSection.practice => PracticePage(
+                      key: ValueKey(day),
+                      armor: widget.armor,
+                      log: log,
+                      day: day,
+                    ),
+                    JournalSection.album => ListenableBuilder(
+                      listenable: log,
+                      builder: (context, _) {
+                        final history = log.completedThrough(day);
+                        return StampAlbum(
+                          key: ValueKey(history.firstOrNull?.day),
+                          history: history,
+                        );
+                      },
+                    ),
+                    JournalSection.progress => ProfilePage(
+                      log: log,
+                      day: day,
+                      onAlbum: () => _select(JournalSection.album),
+                      onAbout: _about,
+                    ),
+                  },
+                ),
+              )
+            else
+              const SizedBox.shrink(),
+        ],
+      ),
+    );
+  }
+
+  Widget _cover(BuildContext context, int day) {
+    final log = widget.log;
+    final today = log.edition(day);
+    final count = today.attempts.length;
+    final streak = log.streak(day);
+    final firstCase = log.firstCase(day);
+    final title = [
+      'Смотри\nв оба',
+      'Запомни\nдетали',
+      'Проверь\nверсию',
+      'До\nзавтра!',
+    ][count];
+    final greeting = switch (_now.hour) {
+      < 6 => 'Доброй ночи',
+      < 12 => 'Доброе утро',
+      < 18 => 'Добрый день',
+      _ => 'Добрый вечер',
+    };
+    void stats() => _select(JournalSection.progress);
+    void start() {
+      if (today.complete) {
+        _open(ResultsPage(log: log, day: day));
+      } else {
+        _open(TrainingRun.daily(log: log, armor: widget.armor, day: day));
       }
+    }
 
-      void practice() =>
-          _open(PracticePage(log: log, day: day, armor: widget.armor));
-      void album() => _open(StampAlbum(history: log.completedThrough(day)));
-
-      final still = MediaQuery.disableAnimationsOf(context);
-      return Paper(
-        background: InkColors.blue,
-        child: MouseRegion(
-          onExit: (_) => _pointer.value = null,
-          onHover: still ? null : (event) => _pointer.value = event.position,
-          child: LayoutBuilder(
-            builder: (context, bounds) {
-              final width = bounds.maxWidth;
-              final compact = bounds.maxHeight < 745;
-              final inset = width * .054;
-              final height = (bounds.maxHeight - (compact ? 553 : 627)).clamp(
-                width * .50,
-                width * .66,
-              );
-              final large = MediaQuery.textScalerOf(context).scale(16) > 19;
-              return ColoredBox(
-                color: InkColors.cream,
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Material(
-                        color: InkColors.blue,
-                        textStyle: DefaultTextStyle.of(context).style,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Padding(
-                              padding: EdgeInsets.fromLTRB(inset, 7, inset, 0),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  _Header(
-                                    width: width,
-                                    pointer: _pointer,
-                                    streak: streak,
-                                    stats: stats,
-                                  ),
-                                  const Divider(
-                                    color: InkColors.cream,
-                                    height: 2,
-                                    thickness: 1.5,
-                                  ),
-                                  SizedBox(height: compact ? 8 : 13),
-                                  if (large)
-                                    Caption(
-                                      '${weekdays[_now.weekday - 1]}, ${calendarDate(_now)}',
-                                    ),
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Caption(greeting),
-                                            SizedBox(height: compact ? 6 : 9),
-                                            Headline(
-                                              title,
-                                              width * (compact ? .13 : .145),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      if (!large)
-                                        Dateline(
-                                          date: _now,
-                                          width: width * .245,
-                                        ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                            SizedBox(
-                              height: height,
-                              child: IssuePrints(progress: count),
-                            ),
-                            Padding(
-                              padding: EdgeInsets.symmetric(horizontal: inset),
-                              child: Text(
-                                switch (count) {
-                                  0 => 'На листе подменили одну марку. Какую?',
-                                  1 => 'Один взгляд на перрон. Что запомнишь?',
-                                  2 when firstCase =>
-                                    'Пробоин много. А где нужна броня?',
-                                  2 => 'Три версии. Какая выдержит проверку?',
-                                  _ =>
-                                    'Верных ответов за день: ${today.correct} из ${today.total}.',
-                                },
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                            Padding(
-                              padding: EdgeInsets.fromLTRB(
-                                inset,
-                                12,
-                                inset,
-                                compact ? 15 : 19,
-                              ),
-                              child: IssueAction(
-                                today.complete
-                                    ? 'Посмотреть итоги'
-                                    : count == 0
-                                    ? 'Начать занятие'
-                                    : 'Продолжить занятие',
-                                start,
-                                light: true,
-                              ),
-                            ),
-                            const Perforation(),
-                          ],
-                        ),
-                      ),
-                      Material(
-                        color: InkColors.cream,
-                        textStyle: DefaultTextStyle.of(context).style
-                            .copyWith(color: InkColors.ink),
-                        child: Padding(
-                          padding: EdgeInsets.fromLTRB(inset, 13, inset, 10),
+    final still = MediaQuery.disableAnimationsOf(context);
+    return MouseRegion(
+      onExit: (_) => _pointer.value = null,
+      onHover: still ? null : (event) => _pointer.value = event.position,
+      child: LayoutBuilder(
+        builder: (context, bounds) {
+          final width = bounds.maxWidth;
+          final compact = bounds.maxHeight < 745;
+          final inset = width * .054;
+          final height = (bounds.maxHeight - (compact ? 501 : 575)).clamp(
+            width * .50,
+            width * .66,
+          );
+          final large = MediaQuery.textScalerOf(context).scale(16) > 19;
+          return ColoredBox(
+            color: InkColors.cream,
+            child: SingleChildScrollView(
+              primary: true,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Material(
+                    color: InkColors.blue,
+                    textStyle: DefaultTextStyle.of(context).style,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Padding(
+                          padding: EdgeInsets.fromLTRB(inset, 7, inset, 0),
                           child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              if (log.readFailed || log.writeFailed)
-                                SaveNotice(
-                                  readError: log.readFailed,
-                                  onRetry: log.retry,
-                                ),
-                              Wrap(
-                                alignment: WrapAlignment.spaceBetween,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                spacing: 10,
-                                children: [
-                                  const Headline('В номере', 22),
-                                  Caption(
-                                    '$count из 3  /  ${today.complete ? clock(today.seconds) : '≈ 5 мин'}',
-                                  ),
-                                ],
+                              _Header(
+                                width: width,
+                                pointer: _pointer,
+                                streak: streak,
+                                stats: stats,
                               ),
-                              const SizedBox(height: 8),
                               const Divider(
+                                color: InkColors.cream,
                                 height: 2,
-                                thickness: 2,
-                                color: InkColors.ink,
+                                thickness: 1.5,
                               ),
-                              for (final track in Track.values)
-                                TrackLine(
-                                  track: track,
-                                  label: track == Track.logic && firstCase
-                                      ? 'Куда поставить броню?'
-                                      : track.title,
-                                  score: track.index < count
-                                      ? today.attempts[track.index].score
-                                      : null,
-                                  onTap: track.index == count ? start : null,
+                              SizedBox(height: compact ? 8 : 13),
+                              if (large)
+                                Caption(
+                                  '${weekdays[_now.weekday - 1]}, ${calendarDate(_now)}',
                                 ),
-                              const SizedBox(height: 4),
-                              Wrap(
-                                alignment: WrapAlignment.spaceBetween,
-                                spacing: 8,
+                              Row(
                                 children: [
-                                  _SectionLink('Свободный режим', practice),
-                                  _SectionLink('Альбом', album),
-                                  _SectionLink('Прогресс', stats),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Caption(greeting),
+                                        SizedBox(height: compact ? 6 : 9),
+                                        Headline(
+                                          title,
+                                          width * (compact ? .13 : .145),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  if (!large)
+                                    Dateline(date: _now, width: width * .245),
                                 ],
                               ),
                             ],
                           ),
                         ),
-                      ),
-                    ],
+                        SizedBox(
+                          height: height,
+                          child: IssuePrints(progress: count),
+                        ),
+                        Padding(
+                          padding: EdgeInsets.symmetric(horizontal: inset),
+                          child: Text(switch (count) {
+                            0 => 'На листе подменили одну марку. Какую?',
+                            1 => 'Один взгляд на перрон. Что запомнишь?',
+                            2 when firstCase =>
+                              'Пробоин много. А где нужна броня?',
+                            2 => 'Три версии. Какая выдержит проверку?',
+                            _ =>
+                              'Верных ответов за день: ${today.correct} из ${today.total}.',
+                          }, style: const TextStyle(fontWeight: FontWeight.w700)),
+                        ),
+                        Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            inset,
+                            12,
+                            inset,
+                            compact ? 15 : 19,
+                          ),
+                          child: IssueAction(
+                            today.complete
+                                ? 'Посмотреть итоги'
+                                : count == 0
+                                ? 'Начать занятие'
+                                : 'Продолжить занятие',
+                            start,
+                            light: true,
+                          ),
+                        ),
+                        const Perforation(),
+                      ],
+                    ),
                   ),
-                ),
-              );
-            },
-          ),
-        ),
-      );
-    },
-  );
+                  Material(
+                    color: InkColors.cream,
+                    textStyle: DefaultTextStyle.of(context).style
+                        .copyWith(color: InkColors.ink),
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(inset, 13, inset, 10),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (log.readFailed || log.writeFailed)
+                            SaveNotice(
+                              readError: log.readFailed,
+                              onRetry: log.retry,
+                            ),
+                          Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 10,
+                            children: [
+                              const Headline('В номере', 22),
+                              Caption(
+                                '$count из 3  /  ${today.complete ? clock(today.seconds) : '≈ 5 мин'}',
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          const Divider(
+                            height: 2,
+                            thickness: 2,
+                            color: InkColors.ink,
+                          ),
+                          for (final track in Track.values)
+                            TrackLine(
+                              track: track,
+                              label: track == Track.logic && firstCase
+                                  ? 'Куда поставить броню?'
+                                  : track.title,
+                              score: track.index < count
+                                  ? today.attempts[track.index].score
+                                  : null,
+                              onTap: track.index == count ? start : null,
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
 }
 
 class _Header extends StatelessWidget {
@@ -355,31 +441,5 @@ class _Header extends StatelessWidget {
         ),
       ),
     ],
-  );
-}
-
-class _SectionLink extends StatelessWidget {
-  const _SectionLink(this.label, this.open);
-  final String label;
-  final VoidCallback open;
-
-  @override
-  Widget build(BuildContext context) => TextButton(
-    onPressed: () {
-      JournalSound.leaf.play();
-      open();
-    },
-    style: TextButton.styleFrom(
-      foregroundColor: InkColors.blue,
-      padding: EdgeInsets.zero,
-      minimumSize: const Size(48, 48),
-      textStyle: TextStyle(
-        fontFamily: 'Onest',
-        fontWeight: FontWeight.w700,
-        fontSize: MediaQuery.sizeOf(context).width < 360 ? 14 : 15,
-        letterSpacing: -.35,
-      ),
-    ),
-    child: Text(label),
   );
 }

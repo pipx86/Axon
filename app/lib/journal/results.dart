@@ -10,6 +10,7 @@ import '../training/journal_log.dart';
 import 'collection.dart';
 import 'components.dart';
 import 'format.dart';
+import 'navigation.dart';
 
 class ResultsPage extends StatelessWidget {
   const ResultsPage({
@@ -58,10 +59,7 @@ class ResultsPage extends StatelessWidget {
               const SizedBox(height: 14),
               _Stages(edition, log.streak(day)),
               const SizedBox(height: 14),
-              IssueAction(
-                'В журнал',
-                () => Navigator.of(context).popUntil((route) => route.isFirst),
-              ),
+              IssueAction('В журнал', () => returnToJournal(context)),
             ],
           ),
         ),
@@ -190,8 +188,7 @@ class PracticeResult extends StatelessWidget {
         const SizedBox(height: 22),
         IssueAction('К другим заданиям', () => Navigator.pop(context)),
         TextButton(
-          onPressed: () =>
-              Navigator.of(context).popUntil((route) => route.isFirst),
+          onPressed: () => returnToJournal(context),
           child: const Text('В журнал'),
         ),
       ],

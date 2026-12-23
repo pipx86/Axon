@@ -2,12 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../design/journal.dart';
 import '../design/palette.dart';
-import '../design/paper.dart';
-import '../features/armor/armor.dart';
 import '../training/exercise.dart';
 import '../training/journal_log.dart';
 import '../training/statistics.dart';
-import 'about.dart';
 import 'collection.dart';
 import 'components.dart';
 import 'format.dart';
@@ -19,11 +16,13 @@ class ProfilePage extends StatelessWidget {
     super.key,
     required this.log,
     required this.day,
-    required this.armor,
+    required this.onAlbum,
+    required this.onAbout,
   });
+  final VoidCallback onAlbum;
+  final VoidCallback onAbout;
   final JournalLog log;
   final int day;
-  final ArmorController armor;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -36,96 +35,92 @@ class ProfilePage extends StatelessWidget {
         context,
         MaterialPageRoute<void>(builder: (_) => page),
       );
-      return Paper(
-        background: InkColors.cream,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(21, 8, 21, 24),
-          children: [
-            PageLine(
-              'Мой прогресс',
-              trailing: IconButton(
-                tooltip: 'Об Axon и данных',
-                onPressed: () => open(AboutAxon(log: log, armor: armor)),
-                icon: const Icon(Icons.settings_outlined),
-              ),
+      return ListView(
+        primary: true,
+        padding: const EdgeInsets.fromLTRB(21, 8, 21, 24),
+        children: [
+          PageLine(
+            'Мой прогресс',
+            section: true,
+            trailing: IconButton(
+              tooltip: 'Об Axon и данных',
+              onPressed: onAbout,
+              icon: const Icon(Icons.settings_outlined),
             ),
-            const SizedBox(height: 20),
-            Headline(
-              streak == 0 ? 'Твоя серия' : '${pluralDays(streak)}\nподряд',
-              44,
-            ),
-            const SizedBox(height: 20),
-            const Caption('Последние 7 дней'),
-            const SizedBox(height: 12),
-            Row(
-              spacing: 4,
-              children: [
-                for (int i = 6; i >= 0; i--)
-                  Expanded(
-                    child: _DayStamp(
-                      edition: log.edition(day - i),
-                      today: i == 0,
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            WeeklyLink(log: log, week: week, day: day, history: history),
-            const SizedBox(height: 22),
-            TrackLineup(log: log, history: history, day: day, week: week),
-            const SizedBox(height: 16),
-            Text(
-              history.isEmpty
-                  ? 'Заверши три задания дня, чтобы получить первую марку и увидеть результат. Свободный режим не учитывается.'
-                  : 'Серия и альбом учитывают все завершённые выпуски. В графики попадают только результаты с известными текущими правилами.',
-              style: const TextStyle(fontSize: 14),
-            ),
-            const SizedBox(height: 18),
-            AlbumLink(history: history),
-            const SizedBox(height: 18),
-            _Metric('Лучшая серия', pluralDays(log.bestStreak(day))),
-            _Metric('Всего выпусков', '${history.length}'),
-            const Divider(height: 34, color: InkColors.ink, thickness: 1.5),
-            const Headline('Твой уровень', 27),
-            const SizedBox(height: 10),
-            for (final track in Track.values)
-              _Metric(track.label, '${log.levelFor(track, day + 1)} из 3'),
-            const SizedBox(height: 10),
-            const Text(
-              'Два выпуска подряд с точностью от 80% на одном уровне повышают его. Ниже 50% — снижают на один. В «Найди подмену» это рекомендация: перед стартом можно выбрать другой уровень.',
-              style: TextStyle(fontSize: 14),
-            ),
-            if (history.isNotEmpty) ...[
-              const Divider(height: 34, color: InkColors.ink, thickness: 1.5),
-              const Caption('Последние выпуски'),
-              for (final item in history.take(7))
-                InkWell(
-                  onTap: () => open(ResultsPage(log: log, day: item.day)),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            calendarDate(dateOf(item.day)),
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                        Caption('${item.accuracy}%   ${clock(item.seconds)}'),
-                        const SizedBox(width: 8),
-                        const Icon(Icons.arrow_forward, size: 18),
-                      ],
-                    ),
+          ),
+          const SizedBox(height: 20),
+          Headline(
+            streak == 0 ? 'Твоя серия' : '${pluralDays(streak)}\nподряд',
+            44,
+          ),
+          const SizedBox(height: 20),
+          const Caption('Последние 7 дней'),
+          const SizedBox(height: 12),
+          Row(
+            spacing: 4,
+            children: [
+              for (int i = 6; i >= 0; i--)
+                Expanded(
+                  child: _DayStamp(
+                    edition: log.edition(day - i),
+                    today: i == 0,
                   ),
                 ),
             ],
-            const SizedBox(height: 20),
-            IssueAction(
-              'Об Axon и данных',
-              () => open(AboutAxon(log: log, armor: armor)),
-            ),
+          ),
+          const SizedBox(height: 16),
+          WeeklyLink(log: log, week: week, day: day, history: history),
+          const SizedBox(height: 22),
+          TrackLineup(log: log, history: history, day: day, week: week),
+          const SizedBox(height: 16),
+          Text(
+            history.isEmpty
+                ? 'Заверши три задания дня, чтобы получить первую марку и увидеть результат. Свободный режим не учитывается.'
+                : 'Серия и альбом учитывают все завершённые выпуски. В графики попадают только результаты с известными текущими правилами.',
+            style: const TextStyle(fontSize: 14),
+          ),
+          const SizedBox(height: 18),
+          AlbumLink(history: history, onOpen: onAlbum),
+          const SizedBox(height: 18),
+          _Metric('Лучшая серия', pluralDays(log.bestStreak(day))),
+          _Metric('Всего выпусков', '${history.length}'),
+          const Divider(height: 34, color: InkColors.ink, thickness: 1.5),
+          const Headline('Твой уровень', 27),
+          const SizedBox(height: 10),
+          for (final track in Track.values)
+            _Metric(track.label, '${log.levelFor(track, day + 1)} из 3'),
+          const SizedBox(height: 10),
+          const Text(
+            'Два выпуска подряд с точностью от 80% на одном уровне повышают его. Ниже 50% — снижают на один. В «Найди подмену» это рекомендация: перед стартом можно выбрать другой уровень.',
+            style: TextStyle(fontSize: 14),
+          ),
+          if (history.isNotEmpty) ...[
+            const Divider(height: 34, color: InkColors.ink, thickness: 1.5),
+            const Caption('Последние выпуски'),
+            for (final item in history.take(7))
+              InkWell(
+                onTap: () => open(ResultsPage(log: log, day: item.day)),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          calendarDate(dateOf(item.day)),
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      Caption('${item.accuracy}%   ${clock(item.seconds)}'),
+                      const SizedBox(width: 8),
+                      const Icon(Icons.arrow_forward, size: 18),
+                    ],
+                  ),
+                ),
+              ),
           ],
-        ),
+          const SizedBox(height: 20),
+          IssueAction('Об Axon и данных', onAbout),
+        ],
       );
     },
   );

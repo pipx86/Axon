@@ -42,8 +42,10 @@ class AlbumLink extends StatelessWidget {
     required this.history,
     this.highlight,
     this.justCompleted = false,
+    this.onOpen,
   });
 
+  final VoidCallback? onOpen;
   final bool justCompleted;
 
   final List<Edition> history;
@@ -57,10 +59,17 @@ class AlbumLink extends StatelessWidget {
         : collectSheet(history, index ~/ _capacity)[index % _capacity];
     void open() {
       JournalSound.leaf.play();
+      if (onOpen case final select?) {
+        select();
+        return;
+      }
       Navigator.push(
         context,
         MaterialPageRoute<void>(
-          builder: (_) => StampAlbum(history: history, highlight: highlight),
+          builder: (_) => Paper(
+            background: InkColors.cream,
+            child: StampAlbum(history: history, highlight: highlight),
+          ),
         ),
       );
     }
@@ -351,132 +360,134 @@ class _StampAlbumState extends State<StampAlbum> {
   @override
   Widget build(BuildContext context) {
     final large = MediaQuery.textScalerOf(context).scale(16) > 20;
-    return Paper(
-      background: InkColors.cream,
-      child: ListView(
-        padding: EdgeInsets.zero,
-        children: [
-          ColoredBox(
-            color: InkColors.blue,
-            child: DefaultTextStyle.merge(
-              style: const TextStyle(color: InkColors.cream),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 7, 20, 14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        PageLine(
-                          'Коллекция',
-                          trailing: Caption('Всего: ${widget.history.length}'),
-                        ),
-                        const SizedBox(height: 12),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Headline('Альбом\nмарок', large ? 36 : 46),
-                            ),
-                            if (!large) const _Letter(width: 126),
-                          ],
-                        ),
-                        const SizedBox(height: 13),
-                        Text(
-                          widget.history.isEmpty
-                              ? 'Заверши три задания дня и получи первую марку. Ошибаться можно.'
-                              : 'У каждой марки на обороте — мысль дня. Нажми на марку, чтобы прочитать.',
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Perforation(),
-                ],
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 5, 16, 20),
+    return ListView(
+      primary: true,
+      padding: EdgeInsets.zero,
+      children: [
+        ColoredBox(
+          color: InkColors.blue,
+          child: DefaultTextStyle.merge(
+            style: const TextStyle(color: InkColors.cream),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  children: [
-                    if (_last > 0)
-                      IconButton(
-                        tooltip: 'Предыдущий лист',
-                        color: InkColors.blue,
-                        icon: const Icon(Icons.arrow_back),
-                        onPressed: _page == 0 ? null : () => _turn(_page - 1),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 7, 20, 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      PageLine(
+                        'Коллекция',
+                        section: widget.highlight == null,
+                        trailing: Caption('Всего: ${widget.history.length}'),
                       ),
-                    Expanded(
-                      child: Semantics(
-                        liveRegion: true,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 5,
-                            vertical: 14,
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Headline('Альбом\nмарок', large ? 36 : 46),
                           ),
-                          child: Wrap(
-                            alignment: WrapAlignment.spaceBetween,
-                            spacing: 8,
-                            runSpacing: 4,
-                            children: [
-                              Caption('Лист ${_number(_page + 1)}'),
-                              Caption('${_marks.length} из $_capacity'),
-                            ],
-                          ),
-                        ),
+                          if (!large)
+                            _Letter(
+                              width: MediaQuery.sizeOf(context).width < 360
+                                  ? 104
+                                  : 126,
+                            ),
+                        ],
                       ),
-                    ),
-                    if (_last > 0)
-                      IconButton(
-                        tooltip: 'Следующий лист',
-                        color: InkColors.blue,
-                        icon: const Icon(Icons.arrow_forward),
-                        onPressed: _page == _last
-                            ? null
-                            : () => _turn(_page + 1),
+                      const SizedBox(height: 13),
+                      Text(
+                        widget.history.isEmpty
+                            ? 'Заверши три задания дня и получи первую марку. Ошибаться можно.'
+                            : 'У каждой марки на обороте — мысль дня. Нажми на марку, чтобы прочитать.',
                       ),
-                  ],
-                ),
-                const Divider(height: 2, thickness: 1.5, color: InkColors.ink),
-                const SizedBox(height: 13),
-                GridView.builder(
-                  padding: EdgeInsets.zero,
-                  primary: false,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 3,
-                    crossAxisSpacing: 8,
-                    mainAxisSpacing: 13,
+                    ],
                   ),
-                  itemCount: _capacity,
-                  itemBuilder: (_, i) => i < _marks.length
-                      ? _MountedStamp(
-                          _marks[i],
-                          onTap: _inspect,
-                          highlight: _page * _capacity + i == widget.highlight,
-                        )
-                      : _Vacancy(i + 1),
                 ),
-                const SizedBox(height: 16),
-                const Divider(height: 2, thickness: 1, color: InkColors.ink),
-                const SizedBox(height: 12),
-                Text(
-                  _page < _last
-                      ? 'Лист собран. Остальные марки — на следующих листах.'
-                      : _marks.length == _capacity
-                      ? 'Лист собран. Следующий выпуск начнёт новый лист.'
-                      : 'Один выпуск — одна марка. Пропуски не отнимают собранное. Свободный режим не пополняет альбом.',
-                  style: const TextStyle(fontSize: 14),
-                ),
+                const Perforation(),
               ],
             ),
           ),
-        ],
-      ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 5, 16, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  if (_last > 0)
+                    IconButton(
+                      tooltip: 'Предыдущий лист',
+                      color: InkColors.blue,
+                      icon: const Icon(Icons.arrow_back),
+                      onPressed: _page == 0 ? null : () => _turn(_page - 1),
+                    ),
+                  Expanded(
+                    child: Semantics(
+                      liveRegion: true,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 14,
+                        ),
+                        child: Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          spacing: 8,
+                          runSpacing: 4,
+                          children: [
+                            Caption('Лист ${_number(_page + 1)}'),
+                            Caption('${_marks.length} из $_capacity'),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (_last > 0)
+                    IconButton(
+                      tooltip: 'Следующий лист',
+                      color: InkColors.blue,
+                      icon: const Icon(Icons.arrow_forward),
+                      onPressed: _page == _last ? null : () => _turn(_page + 1),
+                    ),
+                ],
+              ),
+              const Divider(height: 2, thickness: 1.5, color: InkColors.ink),
+              const SizedBox(height: 13),
+              GridView.builder(
+                padding: EdgeInsets.zero,
+                primary: false,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 3,
+                  crossAxisSpacing: 8,
+                  mainAxisSpacing: 13,
+                ),
+                itemCount: _capacity,
+                itemBuilder: (_, i) => i < _marks.length
+                    ? _MountedStamp(
+                        _marks[i],
+                        onTap: _inspect,
+                        highlight: _page * _capacity + i == widget.highlight,
+                      )
+                    : _Vacancy(i + 1),
+              ),
+              const SizedBox(height: 16),
+              const Divider(height: 2, thickness: 1, color: InkColors.ink),
+              const SizedBox(height: 12),
+              Text(
+                _page < _last
+                    ? 'Лист собран. Остальные марки — на следующих листах.'
+                    : _marks.length == _capacity
+                    ? 'Лист собран. Следующий выпуск начнёт новый лист.'
+                    : 'Один выпуск — одна марка. Пропуски не отнимают собранное. Свободный режим не пополняет альбом.',
+                style: const TextStyle(fontSize: 14),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

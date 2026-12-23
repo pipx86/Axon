@@ -8,10 +8,16 @@ import 'palette.dart';
 
 /// The same physical page, including safe insets and paper, for every issue.
 class Paper extends StatelessWidget {
-  const Paper({super.key, required this.background, required this.child});
+  const Paper({
+    super.key,
+    required this.background,
+    required this.child,
+    this.footer,
+  });
 
   final Color background;
   final Widget child;
+  final Widget? footer;
 
   @override
   Widget build(BuildContext context) {
@@ -43,6 +49,7 @@ class Paper extends StatelessWidget {
                     fit: StackFit.expand,
                     children: [
                       SafeArea(
+                        bottom: footer == null,
                         child: DefaultTextStyle(
                           style: TextStyle(
                             fontFamily: 'Onest',
@@ -50,7 +57,16 @@ class Paper extends StatelessWidget {
                             fontSize: (width * .0415).clamp(15.0, 18.0),
                             height: 1.33,
                           ),
-                          child: child,
+                          child: footer == null
+                              ? child
+                              : Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    Expanded(child: child),
+                                    footer!,
+                                  ],
+                                ),
                         ),
                       ),
                       // The browser composites its fixed paper texture separately.

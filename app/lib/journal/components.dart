@@ -6,9 +6,10 @@ import '../design/sound.dart';
 import '../training/exercise.dart';
 
 class PageLine extends StatelessWidget {
-  const PageLine(this.title, {super.key, this.trailing});
+  const PageLine(this.title, {super.key, this.trailing, this.section = false});
   final String title;
   final Widget? trailing;
+  final bool section;
 
   @override
   Widget build(BuildContext context) {
@@ -19,14 +20,17 @@ class PageLine extends StatelessWidget {
       ),
       child: Row(
         children: [
-          IconButton(
-            tooltip: 'Назад',
-            onPressed: () => Navigator.pop(context),
-            icon: const Icon(Icons.arrow_back),
-            color: color,
-            padding: EdgeInsets.zero,
-            alignment: Alignment.centerLeft,
-          ),
+          if (section)
+            const SizedBox(height: 48)
+          else
+            IconButton(
+              tooltip: 'Назад',
+              onPressed: () => Navigator.pop(context),
+              icon: const Icon(Icons.arrow_back),
+              color: color,
+              padding: EdgeInsets.zero,
+              alignment: Alignment.centerLeft,
+            ),
           Expanded(child: Caption(title)),
           ?trailing,
         ],

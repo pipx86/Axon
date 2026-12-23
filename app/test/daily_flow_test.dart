@@ -1,4 +1,6 @@
 import 'package:axon/app.dart';
+import 'package:axon/design/palette.dart';
+import 'package:axon/design/paper.dart';
 import 'package:axon/design/wordmark.dart';
 import 'package:axon/features/armor/armor.dart';
 import 'package:axon/features/focus/album.dart';
@@ -8,7 +10,6 @@ import 'package:axon/journal/about.dart';
 import 'package:axon/journal/collection.dart';
 import 'package:axon/journal/cover_art.dart';
 import 'package:axon/journal/practice.dart';
-import 'package:axon/journal/profile.dart';
 import 'package:axon/journal/results.dart';
 import 'package:axon/progress/progress_store.dart';
 import 'package:axon/training/exercise.dart';
@@ -222,8 +223,8 @@ void main() {
       expect(tester.getCenter(intro).dy, lessThan(initial));
       await tester.pumpAndSettle();
       expect(intro, findsNothing);
-      await press(tester, find.text('Свободный режим'));
-      await press(tester, find.byTooltip('Назад'));
+      await press(tester, find.text('Практика'));
+      await press(tester, find.text('Сегодня'));
       expect(intro, findsNothing);
       await launch();
       await tester.tapAt(tester.getCenter(find.text('Начать занятие')));
@@ -337,7 +338,9 @@ void main() {
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       final disk = _Local();
       final log = JournalLog(disk);
-      for (final (i, day) in [19989, 19996, 19999, 20000].indexed) {
+      final today = dayOf(DateTime.now());
+      for (final (i, offset) in [11, 4, 1, 0].indexed) {
+        final day = today - offset;
         log.record(
           day,
           Track.focus,
@@ -350,12 +353,9 @@ void main() {
         log.record(day, Track.memory, attempt);
         log.record(day, Track.logic, attempt);
       }
-      await tester.pumpWidget(
-        MaterialApp(
-          home: ProfilePage(log: log, day: 20000, armor: ArmorController(disk)),
-        ),
-      );
+      await tester.pumpWidget(AxonApp(log: log, armor: ArmorController(disk)));
       await tester.pumpAndSettle();
+      await press(tester, find.text('Прогресс'));
       Future<void> tapLabel(String title) async {
         final label = find.text(title);
         if (label.evaluate().isEmpty) {
@@ -387,7 +387,8 @@ void main() {
       await tester.drag(find.byType(ListView), const Offset(0, 1400));
       await tester.pumpAndSettle();
       expect(find.text('Верно 1 из 3  ·  33%'), findsOneWidget);
-      expect(log.completedThrough(20000), hasLength(4));
+      expect(log.completedThrough(today), hasLength(4));
+      await tester.pumpWidget(const SizedBox());
     },
   );
 
@@ -499,7 +500,7 @@ void main() {
               find.byTooltip(completed == 2 ? 'В журнал' : 'Выйти из задания'),
             );
           }
-          expect(find.text('Свободный режим'), findsOneWidget);
+          expect(find.text('Практика'), findsOneWidget);
           expect(find.byType(PracticePage), findsNothing);
           expect(log.edition(day).attempts.length, completed);
         }
@@ -513,15 +514,140 @@ void main() {
       await press(tester, find.text('В журнал'));
       await press(tester, find.text('Прогресс'));
       expect(find.text('ПОСЛЕДНИЕ 7 ДНЕЙ'), findsOneWidget);
-      await press(tester, find.byTooltip('Назад'));
+      expect(find.byTooltip('Назад'), findsNothing);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
       await press(tester, find.bySemanticsLabel(RegExp('Мой прогресс')));
       await press(tester, find.byTooltip('Об Axon и данных'));
       expect(find.byType(AboutAxon), findsOneWidget);
+      expect(find.text('Сегодня'), findsNothing);
       await press(tester, find.byTooltip('Назад'));
-      await press(tester, find.byTooltip('Назад'));
-      await press(tester, find.text('Свободный режим'));
+      expect(find.text('ПОСЛЕДНИЕ 7 ДНЕЙ'), findsOneWidget);
+      await press(tester, find.text('Практика'));
       expect(find.byType(PracticePage), findsOneWidget);
       expect(log.streak(day), 1);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'Section changes preserve the selected case and scroll; one back returns to the cover',
+    (tester) async {
+      phone(tester);
+      tester.view.physicalSize = const Size(320, 568);
+      final disk = _Local();
+      final log = JournalLog(disk);
+      await tester.pumpWidget(AxonApp(log: log, armor: ArmorController(disk)));
+      await tester.pumpAndSettle();
+      Future<void> tap(String text) => press(tester, find.text(text));
+      await tap('Практика');
+      await tap('Логика');
+      await tap('Средне');
+      await press(tester, find.byTooltip('Следующее дело'));
+      final start = find.text('Начать: логика');
+      await tester.scrollUntilVisible(start, 200);
+      await tester.ensureVisible(start);
+      await tester.pumpAndSettle();
+      final y = tester.getCenter(start).dy;
+      await tap('Альбом');
+      expect(find.text('ВСЕГО: 0'), findsOneWidget);
+      await tap('Прогресс');
+      await tap('Практика');
+      expect(find.text('ДЕЛО 2 ИЗ 4'), findsOneWidget);
+      expect(tester.getCenter(start).dy, closeTo(y, 1));
+      await tap('Начать: логика');
+      await tap('Всё равно открыть');
+      expect(find.text('Сегодня'), findsNothing);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('ДЕЛО 2 ИЗ 4'), findsOneWidget);
+      await tap('Практика');
+      expect(find.text('СВОБОДНЫЙ РЕЖИМ').hitTestable(), findsOneWidget);
+      await tap('Прогресс');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Начать занятие'), findsOneWidget);
+      expect(disk.saved, isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'An open album gets its first stamp and next leaf, with no second award from weekly results',
+    (tester) async {
+      phone(tester);
+      final disk = _Local();
+      final log = JournalLog(disk);
+      final day = dayOf(DateTime.now());
+      await tester.pumpWidget(AxonApp(log: log, armor: ArmorController(disk)));
+      await tester.pumpAndSettle();
+      Future<void> tap(String text) => press(tester, find.text(text));
+      await tap('Альбом');
+      expect(find.text('ВСЕГО: 0'), findsOneWidget);
+      for (var i = 9; i >= 0; i--) {
+        await tap('Сегодня');
+        for (final track in Track.values) {
+          log.record(day - i, track, attempt);
+        }
+        await tester.pumpAndSettle();
+        await tap('Альбом');
+        expect(find.text('ВСЕГО: ${10 - i}'), findsOneWidget);
+        expect(find.text(i == 0 ? 'ЛИСТ 02' : 'ЛИСТ 01'), findsOneWidget);
+      }
+      await press(tester, find.byTooltip('Предыдущий лист'));
+      await tap('Прогресс');
+      await tap('Альбом');
+      expect(find.text('9 ИЗ 9'), findsOneWidget);
+      await tap('Прогресс');
+      await tap('ИТОГИ НЕДЕЛИ');
+      expect(find.text('Практика'), findsNothing);
+      await tester.scrollUntilVisible(find.text('Открыть итоги дня'), 260);
+      await tap('Открыть итоги дня');
+      await tap('Открыть альбом');
+      expect(find.text('ЛИСТ 02'), findsOneWidget);
+      expect(find.text('Практика'), findsNothing);
+      await press(tester, find.byTooltip('Назад'));
+      expect(find.text('МАРКА ВЫПУСКА'), findsOneWidget);
+      await tap('В журнал');
+      expect(find.text('Посмотреть итоги'), findsOneWidget);
+      await tap('Альбом');
+      expect(find.text('9 ИЗ 9'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'Navigation remains tappable above the bottom inset with enlarged text and reduced motion',
+    (tester) async {
+      phone(tester);
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.padding = const FakeViewPadding(bottom: 34);
+      addTearDown(tester.view.resetPadding);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.8;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      final disk = _Local();
+      final log = JournalLog(disk);
+      await tester.pumpWidget(AxonApp(log: log, armor: ArmorController(disk)));
+      for (final label in ['Практика', 'Альбом', 'Прогресс', 'Сегодня']) {
+        final tab = find.text(label);
+        expect(tab.hitTestable(), findsOneWidget);
+        final rect = tester.getRect(
+          find.ancestor(of: tab, matching: find.byType(InkWell)).first,
+        );
+        expect(rect.height, greaterThanOrEqualTo(48));
+        expect(rect.bottom, closeTo(568 - 34, 1));
+        await press(tester, tab);
+        expect(
+          tester.getSemantics(tab),
+          isSemantics(isSelected: true, isButton: true, label: label),
+        );
+      }
+      expect(find.text('Начать занятие'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     },
   );
@@ -537,10 +663,13 @@ void main() {
         await tester.pumpWidget(
           MaterialApp(
             key: UniqueKey(),
-            home: PracticePage(
-              armor: ArmorController(disk),
-              log: log,
-              day: day,
+            home: Paper(
+              background: InkColors.cream,
+              child: PracticePage(
+                armor: ArmorController(disk),
+                log: log,
+                day: day,
+              ),
             ),
           ),
         );
@@ -689,7 +818,7 @@ void main() {
       final original = disk.saved;
       await tester.pumpWidget(AxonApp(log: log, armor: ArmorController(disk)));
       await tester.pumpAndSettle();
-      await press(tester, find.text('Свободный режим'));
+      await press(tester, find.text('Практика'));
       await press(tester, find.text('Средний'));
       final start = find.text('Начать: внимание');
       await tester.ensureVisible(start);
@@ -776,10 +905,13 @@ void main() {
       final log = JournalLog(disk);
       await tester.pumpWidget(
         MaterialApp(
-          home: PracticePage(
-            armor: ArmorController(disk),
-            log: log,
-            day: 20001,
+          home: Paper(
+            background: InkColors.cream,
+            child: PracticePage(
+              armor: ArmorController(disk),
+              log: log,
+              day: 20001,
+            ),
           ),
         ),
       );
@@ -852,6 +984,10 @@ void main() {
       expect(armor.value.progress, Progress.completed);
       await tester.pumpWidget(AxonApp(log: log, armor: armor));
       await tester.pumpAndSettle();
+      await press(tester, find.text('Альбом'));
+      expect(find.text('ВСЕГО: 1'), findsOneWidget);
+      await press(tester, find.text('Практика'));
+      await press(tester, find.text('Логика'));
       await press(tester, find.text('Прогресс'));
       await press(tester, find.byTooltip('Об Axon и данных'));
       final eraseButton = find.text('Удалить прогресс на устройстве');
@@ -872,6 +1008,14 @@ void main() {
       expect(find.textContaining('0 ИЗ 3'), findsOneWidget);
       expect(log.edition(day).attempts, isEmpty);
       expect(armor.value.progress, Progress.fresh);
+      await press(tester, find.text('Альбом'));
+      expect(find.text('ВСЕГО: 0'), findsOneWidget);
+      await press(tester, find.text('Практика'));
+      expect(find.byType(FocusLevels), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Куда поставить броню?'), 260);
+      await press(tester, find.text('Куда поставить броню?'));
+      expect(find.text('ЭТО ДЕЛО ДНЯ'), findsOneWidget);
+      await press(tester, find.text('Не раскрывать'));
       final reloadedLog = JournalLog(disk);
       final reloadedArmor = ArmorController(disk);
       await reloadedLog.restore();
