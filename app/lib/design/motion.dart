@@ -29,7 +29,11 @@ Widget inkMovement(
     curve: Curves.easeOutCubic,
     builder: (_, amount, content) => Transform.translate(
       offset: Offset(0, 2 * amount),
-      child: Transform.scale(scale: 1 - amount * .035, child: content),
+      // Full-width rows have no horizontal bleed. Only compress on press.
+      child: Transform.scale(
+        scale: amount > 0 ? 1 - amount * .025 : 1,
+        child: content,
+      ),
     ),
     child: child,
   );

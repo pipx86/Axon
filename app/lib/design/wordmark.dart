@@ -1,15 +1,22 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:path_drawing/path_drawing.dart';
 
 import 'palette.dart';
 
 class Wordmark extends StatefulWidget {
-  const Wordmark({super.key, required this.width, this.gaze, this.intro});
+  const Wordmark({
+    super.key,
+    required this.width,
+    this.gaze,
+    this.intro,
+    this.onEye,
+  });
 
   final double width;
+  final VoidCallback? onEye;
   final ValueListenable<Offset?>? gaze;
   final Animation<double>? intro;
 
@@ -70,6 +77,25 @@ class _WordmarkState extends State<Wordmark>
       if (widget.intro == null && !still) _hop.forward(from: 0);
     }
 
+    final logo = RepaintBoundary(
+      child: ValueListenableBuilder<Offset>(
+        valueListenable: _pupil,
+        builder: (_, offset, _) => TweenAnimationBuilder<Offset>(
+          tween: Tween(end: still ? _rest : offset),
+          curve: Curves.easeOutCubic,
+          duration: const Duration(milliseconds: 115),
+          builder: (_, gaze, _) => CustomPaint(
+            size: Size(widget.width, widget.width * 34 / 121),
+            painter: _Logo(
+              gaze,
+              widget.intro ?? _hop,
+              widget.intro != null,
+              still,
+            ),
+          ),
+        ),
+      ),
+    );
     return Semantics(
       label: 'Axon',
       child: MouseRegion(
@@ -77,25 +103,30 @@ class _WordmarkState extends State<Wordmark>
         child: Listener(
           onPointerDown: (_) => hop(),
           behavior: HitTestBehavior.opaque,
-          child: RepaintBoundary(
-            child: ValueListenableBuilder<Offset>(
-              valueListenable: _pupil,
-              builder: (_, offset, _) => TweenAnimationBuilder<Offset>(
-                tween: Tween(end: still ? _rest : offset),
-                curve: Curves.easeOutCubic,
-                duration: const Duration(milliseconds: 115),
-                builder: (_, gaze, _) => CustomPaint(
-                  size: Size(widget.width, widget.width * 34 / 121),
-                  painter: _Logo(
-                    gaze,
-                    widget.intro ?? _hop,
-                    widget.intro != null,
-                    still,
+          child: widget.onEye == null
+              ? logo
+              : SizedBox(
+                  height: 48,
+                  width: widget.width,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      logo,
+                      Positioned(
+                        left: widget.width * 77 / 121 - 24,
+                        child: Semantics(
+                          button: true,
+                          label: 'Глаз в логотипе',
+                          child: InkResponse(
+                            onTap: widget.onEye,
+                            radius: 22,
+                            child: const SizedBox.square(dimension: 48),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ),
-            ),
-          ),
         ),
       ),
     );

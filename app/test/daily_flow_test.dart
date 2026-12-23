@@ -1,6 +1,7 @@
 import 'package:axon/app.dart';
 import 'package:axon/design/palette.dart';
 import 'package:axon/design/paper.dart';
+import 'package:axon/design/preferences.dart';
 import 'package:axon/design/wordmark.dart';
 import 'package:axon/features/armor/armor.dart';
 import 'package:axon/features/focus/album.dart';
@@ -231,6 +232,92 @@ void main() {
       await tester.pump();
       expect(intro, findsNothing);
       expect(find.byType(TrainingRun), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'Only a tap on the eye starts the extra, with no mark or daily score',
+    (tester) async {
+      phone(tester);
+      tester.view.physicalSize = const Size(320, 568);
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      final disk = _Local();
+      final log = JournalLog(disk);
+      await tester.pumpWidget(AxonApp(log: log, armor: ArmorController(disk)));
+      final logo = tester.getRect(find.byType(Wordmark));
+      await tester.tapAt(logo.centerLeft + const Offset(10, 0));
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsNothing);
+      final eye = logo.topLeft + Offset(logo.width * 77 / 121, logo.height / 2);
+      await tester.dragFrom(eye, const Offset(0, 100));
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsNothing);
+      await tester.tapAt(eye);
+      await tester.pumpAndSettle();
+      final wrong = find.bySemanticsLabel(RegExp('смотрит вправо')).first;
+      final odd = find.bySemanticsLabel(RegExp('смотрит влево'));
+      await press(tester, wrong);
+      expect(find.textContaining('А кто налево?'), findsOneWidget);
+      final first = tester.getCenter(odd);
+      await press(tester, odd);
+      expect(find.text('ЕСТЬ КОНТАКТ!'), findsOneWidget);
+      await press(tester, find.text('Ещё раз'));
+      expect(tester.getCenter(odd), isNot(first));
+      await press(tester, find.byTooltip('Закрыть выпуск'));
+      expect(find.text('Начать занятие'), findsOneWidget);
+      expect(log.edition(dayOf(DateTime.now())).attempts, isEmpty);
+      await press(tester, find.text('Альбом'));
+      expect(find.text('ВСЕГО: 0'), findsOneWidget);
+      expect(disk.saved, isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'Night paper keeps the selected practice and the current daily step',
+    (tester) async {
+      phone(tester);
+      final disk = _Local();
+      final log = JournalLog(disk);
+      log.record(
+        dayOf(DateTime.now()),
+        Track.focus,
+        Attempt(
+          1,
+          const ExerciseScore(correct: 2, total: 3, insight: 'Сверь детали'),
+          12,
+        ),
+      );
+      addTearDown(() => ReaderOptions.night.value = false);
+      await tester.pumpWidget(AxonApp(log: log, armor: ArmorController(disk)));
+      await tester.pumpAndSettle();
+      await press(tester, find.text('Практика'));
+      await press(tester, find.text('Расследование'));
+      await press(tester, find.text('Средне'));
+      await press(tester, find.text('Сегодня'));
+      await press(tester, find.byTooltip('Звук и оформление'));
+      ReaderOptions.night.value = true;
+      await tester.pumpAndSettle();
+      expect(
+        Theme.of(tester.element(find.text('Ночной выпуск'))).brightness,
+        Brightness.dark,
+      );
+      await press(tester, find.byTooltip('Закрыть'));
+      await press(tester, find.text('Практика'));
+      expect(find.text('Начать: логика'), findsOneWidget);
+      expect(find.textContaining('Свяжи несколько условий'), findsOneWidget);
+      await press(tester, find.text('Сегодня'));
+      await press(tester, find.text('Продолжить занятие'));
+      expect(find.text('Закрыть кадр'), findsOneWidget);
+      expect(
+        log.edition(dayOf(DateTime.now())).attempts.single.score.correct,
+        2,
+      );
       await tester.pumpWidget(const SizedBox());
     },
   );

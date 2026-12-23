@@ -245,24 +245,27 @@ class Perforation extends StatelessWidget {
   const Perforation({super.key});
 
   @override
-  Widget build(BuildContext context) =>
-      const SizedBox(height: 7, child: CustomPaint(painter: _Tear()));
+  Widget build(BuildContext context) => SizedBox(
+    height: 7,
+    child: CustomPaint(painter: _Tear(context.inks.paper)),
+  );
 }
 
 class _Tear extends CustomPainter {
-  const _Tear();
+  const _Tear(this.paper);
+  final Color paper;
 
   @override
   void paint(Canvas canvas, Size size) {
     final pitch = size.width / (size.width / 14).round();
-    final ink = Paint()..color = InkColors.cream;
+    final ink = Paint()..color = paper;
     for (var x = pitch / 2; x < size.width; x += pitch) {
       canvas.drawCircle(Offset(x, size.height), pitch * .38, ink);
     }
   }
 
   @override
-  bool shouldRepaint(_Tear oldDelegate) => false;
+  bool shouldRepaint(_Tear oldDelegate) => paper != oldDelegate.paper;
 }
 
 class _Postmark extends StatelessWidget {

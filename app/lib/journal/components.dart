@@ -58,15 +58,16 @@ class TrackLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final current = onTap != null && selected == null;
-    final color = current || selected == true ? InkColors.blue : InkColors.ink;
+    final inks = context.inks;
+    final color = current || selected == true ? inks.link : inks.text;
     final result = score;
     final large = MediaQuery.textScalerOf(context).scale(16) > 20;
     return Semantics(
       button: onTap != null,
       selected: selected,
       child: DecoratedBox(
-        decoration: const BoxDecoration(
-          border: Border(bottom: BorderSide(color: Color(0x58131822))),
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: inks.line)),
         ),
         child: TextButton(
           onPressed: onTap == null
@@ -81,7 +82,7 @@ class TrackLine extends StatelessWidget {
             minimumSize: const Size.fromHeight(56),
             foregroundColor: color,
             disabledForegroundColor: color,
-            overlayColor: InkColors.blue,
+            overlayColor: inks.link,
             textStyle: const TextStyle(fontFamily: 'Onest'),
           ),
           child: Row(
@@ -145,12 +146,12 @@ class TrackLine extends StatelessWidget {
                       ),
                       child: Text(
                         '${result.correct}/${result.total}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: 'IBM Plex Mono',
                           fontSize: 17,
                           height: 1.1,
                           fontWeight: FontWeight.w700,
-                          color: InkColors.blue,
+                          color: inks.link,
                         ),
                       ),
                     ),
@@ -164,16 +165,16 @@ class TrackLine extends StatelessWidget {
                   color: color,
                 )
               else if (current)
-                const Icon(
+                Icon(
                   Icons.arrow_forward,
-                  color: InkColors.blue,
+                  color: inks.link,
                   size: 27,
                   semanticLabel: 'Текущий этап',
                 )
               else
-                const Icon(
+                Icon(
                   Icons.lock_outline,
-                  color: InkColors.ink,
+                  color: inks.text,
                   size: 18,
                   semanticLabel: 'После предыдущего этапа',
                 ),
@@ -218,7 +219,7 @@ class SaveNotice extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     liveRegion: true,
     child: ColoredBox(
-      color: InkColors.cream,
+      color: context.inks.paper,
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
@@ -227,8 +228,8 @@ class SaveNotice extends StatelessWidget {
               readError
                   ? 'Не удалось прочитать историю. Новые результаты пока только в памяти. История не перезаписана.'
                   : 'Не удалось сохранить результат. Он доступен до закрытия приложения.',
-              style: const TextStyle(
-                color: InkColors.ink,
+              style: TextStyle(
+                color: context.inks.text,
                 fontWeight: FontWeight.w700,
                 fontSize: 15,
               ),

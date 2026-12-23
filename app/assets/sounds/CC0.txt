@@ -1,18 +1,13 @@
-Звуки интерфейса Axon
+Звуки и музыка Axon
 
-Обе исходные записи опубликованы на OpenGameArt.org на условиях Creative Commons CC0 1.0 Universal.
+Обе работы опубликованы на OpenGameArt.org на условиях Creative Commons CC0 1.0 Universal. Используются локально, без обращения к сайту авторов.
 https://creativecommons.org/publicdomain/zero/1.0/
 https://creativecommons.org/publicdomain/zero/1.0/legalcode.en
 
-Выбор — press.wav
-Robin Lamb, UI Sound Effects (Button Clicks, User Feedback, Notifications)
-Файл click_3.wav из ui_wav.zip. Источники автора: VCSL и VSCO 2 CE.
-https://opengameart.org/content/ui-sound-effects-button-clicks-user-feedback-notifications
+Kenney (www.kenney.nl), Interface Sounds 1.0 (2020)
+https://opengameart.org/content/interface-sounds
+Из kenney_interfaceSounds.zip: Audio/bong_001.ogg → press.wav, Audio/drop_003.ogg → leaf.wav. Снижены громкость и резкость высоких частот, смягчены начало и затухание; второй звук немного замедлен. Моно, 24 кГц.
 
-Перелистывание — leaf.wav
-StarNinjas, 10 Book Page Flips
-Файл book_flip.4.ogg из book_flips_-_starninjas.zip.
-https://opengameart.org/content/10-book-page-flips
-https://opengameart.org/users/starninjas
-
-Для Axon фрагменты укорочены, переведены в моно, уровень звука снижен, начало и конец сглажены. У перелистывания также приглушены низкочастотный шум и резкие высокие частоты.
+Music by Yoiyami (CC0), First Light Particles (2025)
+https://opengameart.org/content/first-light-particles-%E2%80%93-cc0-atmospheric-pianoambient-track
+first_light_particles_0.wav → first-light.mp3. Полная запись с приглушёнными краями диапазона, пониженной громкостью, плавным вступлением и затуханием. Стерео, 32 кГц.

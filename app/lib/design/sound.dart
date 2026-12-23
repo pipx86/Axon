@@ -1,98 +1,97 @@
 import 'dart:async';
 
-import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
-import 'palette.dart';
+import 'player_native.dart' if (dart.library.js_interop) 'player_web.dart';
+import 'preferences.dart';
 
-/// These very short, local samples are played only in response to a gesture.
-/// Keep at most one prepared player per sound for the life of the app.
+/// One short response per gesture. Don't queue sounds during fast taps.
 final class JournalSound {
-  JournalSound._(this.name);
-  final String name;
-  static final press = JournalSound._('press');
-  static final leaf = JournalSound._('leaf');
+  JournalSound._(this._file);
+  final String _file;
+  static final press = JournalSound._('press.wav');
+  static final leaf = JournalSound._('leaf.wav');
 
-  static const _key = 'axon.sound';
-  static final _enabled = ValueNotifier(false);
-  static final _preferences = SharedPreferencesAsync();
-  static final _context = AudioContextConfig(
-    respectSilence: true,
-    focus: AudioContextConfigFocus.mixWithOthers,
-  ).build();
-
-  AudioPlayer? _player;
+  SoundPlayer? _player;
   bool _starting = false;
 
-  static Future<void> restore() async {
-    try {
-      _enabled.value = await _preferences.getBool(_key) ?? false;
-    } on Exception {
-      // Private browsing may disable storage. Do not opt in on a read error.
-      _enabled.value = false;
-    }
-  }
-
-  static Future<void> _toggle(BuildContext context) async {
-    _enabled.value = !_enabled.value;
-    if (_enabled.value) press.play();
-    try {
-      await _preferences.setBool(_key, _enabled.value);
-    } on Exception {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Настройка звука действует до закрытия приложения.'),
-          ),
-        );
-      }
-    }
-  }
-
   void play() {
-    if (_enabled.value && !_starting) unawaited(_play());
+    if (ReaderOptions.effects.value && !_starting) unawaited(_play());
   }
 
   Future<void> _play() async {
     _starting = true;
-    final player = _player ??= AudioPlayer();
+    final player = _player ??= SoundPlayer(_file);
     try {
-      if (player.source == null) {
-        if (!kIsWeb) await player.setAudioContext(_context);
-        await player.setReleaseMode(ReleaseMode.stop);
-        await player.setSource(AssetSource('sounds/$name.wav'));
-      }
-      if (_enabled.value && player.state != PlayerState.playing) {
-        await player.resume();
-      }
+      if (!player.playing) await player.resume();
     } on Exception catch (error) {
-      // Playback permissions and audio devices may change between gestures.
       debugPrint('Звук Axon недоступен: $error');
-      _enabled.value = false;
+      ReaderOptions.effects.value = false;
+      _player = null;
+      await player.dispose();
     } finally {
       _starting = false;
     }
   }
 }
 
-class SoundSwitch extends StatelessWidget {
-  const SoundSwitch({super.key});
+/// Session only: no autoplay or audio downloads on launch. Pausing keeps the
+/// current position. Reconcile rapid taps and visibility changes after each await.
+final class JournalMusic extends ChangeNotifier {
+  SoundPlayer? _player;
+  bool _enabled = false;
+  bool _foreground = true;
+  bool _busy = false;
+  bool _disposed = false;
+  bool _failed = false;
+
+  bool get enabled => _enabled;
+  bool get failed => _failed;
+  bool get _wanted => enabled && _foreground && !_disposed;
+
+  set foreground(bool visible) {
+    if (visible == _foreground) return;
+    _foreground = visible;
+    if (enabled) unawaited(_sync());
+  }
+
+  void toggle(bool play) {
+    _enabled = play;
+    _failed = false;
+    notifyListeners();
+    unawaited(_sync());
+  }
+
+  Future<void> _sync() async {
+    if (_busy) return;
+    _busy = true;
+    final player = _player ??= SoundPlayer('first-light.mp3', loop: true);
+    try {
+      bool requested;
+      do {
+        requested = _wanted;
+        if (requested) {
+          await player.resume();
+        } else {
+          await player.pause();
+        }
+      } while (!_disposed && requested != _wanted);
+    } on Exception catch (error) {
+      debugPrint('Музыка Axon недоступна: $error');
+      _player = null;
+      _enabled = false;
+      _failed = true;
+      if (!_disposed) notifyListeners();
+    } finally {
+      _busy = false;
+      if (_disposed || _player == null) await player.dispose();
+    }
+  }
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
-    valueListenable: JournalSound._enabled,
-    builder: (context, enabled, _) => Semantics(
-      toggled: enabled,
-      child: IconButton(
-        tooltip: enabled ? 'Выключить звук' : 'Включить звук',
-        onPressed: () => JournalSound._toggle(context),
-        color: InkColors.cream,
-        icon: Icon(
-          enabled ? Icons.volume_up_outlined : Icons.volume_off_outlined,
-        ),
-      ),
-    ),
-  );
+  void dispose() {
+    _disposed = true;
+    if (!_busy) unawaited(_player?.dispose());
+    super.dispose();
+  }
 }

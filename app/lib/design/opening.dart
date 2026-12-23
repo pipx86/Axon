@@ -75,9 +75,9 @@ class _OpeningState extends State<Opening> with SingleTickerProviderStateMixin {
           child: SlideTransition(
             position: _slide,
             child: DecoratedBox(
-              decoration: const BoxDecoration(
-                color: InkColors.blue,
-                border: Border(
+              decoration: BoxDecoration(
+                color: context.inks.cover,
+                border: const Border(
                   bottom: BorderSide(color: InkColors.orange, width: 7),
                 ),
               ),

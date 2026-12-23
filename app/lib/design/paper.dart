@@ -21,11 +21,19 @@ class Paper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = background == InkColors.blue || background == InkColors.ink;
+    final inks = context.inks;
+    final cover = background == InkColors.blue || background == InkColors.ink;
+    final face = switch (background) {
+      InkColors.blue => inks.cover,
+      InkColors.orange => inks.reveal,
+      InkColors.cream => inks.paper,
+      _ => background,
+    };
+    final dark = cover || inks == EditionInks.night;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       child: Scaffold(
-        backgroundColor: const Color(0xFFD6D3CA),
+        backgroundColor: inks.margin,
         body: LayoutBuilder(
           builder: (context, bounds) {
             final wide = bounds.maxWidth >= 500;
@@ -44,7 +52,8 @@ class Paper extends StatelessWidget {
                       : null,
                 ),
                 child: Material(
-                  color: background,
+                  color: face,
+                  animationDuration: Duration.zero,
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
@@ -53,7 +62,7 @@ class Paper extends StatelessWidget {
                         child: DefaultTextStyle(
                           style: TextStyle(
                             fontFamily: 'Onest',
-                            color: dark ? InkColors.cream : InkColors.ink,
+                            color: cover ? InkColors.cream : inks.text,
                             fontSize: (width * .0415).clamp(15.0, 18.0),
                             height: 1.33,
                           ),

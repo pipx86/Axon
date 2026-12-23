@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import 'design/palette.dart';
+import 'design/preferences.dart';
 import 'design/opening.dart';
 import 'design/motion.dart';
 import 'features/armor/armor.dart';
@@ -77,37 +78,47 @@ class JournalShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: title,
-      debugShowCheckedModeBanner: false,
-      scrollBehavior: mobileWeb ? const _PhoneScroll() : null,
-      navigatorObservers: [if (kIsWeb) _PagePresentation()],
-      theme: ThemeData(
-        splashFactory: mobileWeb ? NoSplash.splashFactory : null,
-        pageTransitionsTheme: mobileWeb
-            ? const PageTransitionsTheme(
-                builders: {
-                  TargetPlatform.iOS: _PageCut(),
-                  TargetPlatform.android: _PageCut(),
-                },
-              )
-            : null,
-        fontFamily: 'Onest',
-        visualDensity: VisualDensity.standard,
-        materialTapTargetSize: MaterialTapTargetSize.padded,
-        colorScheme: ColorScheme.fromSeed(seedColor: InkColors.blue),
-        outlinedButtonTheme: const OutlinedButtonThemeData(
-          style: ButtonStyle(foregroundBuilder: inkMovement),
+    return ValueListenableBuilder<bool>(
+      valueListenable: ReaderOptions.night,
+      builder: (context, night, child) => MaterialApp(
+        title: title,
+        themeAnimationDuration: Duration.zero,
+        debugShowCheckedModeBanner: false,
+        scrollBehavior: mobileWeb ? const _PhoneScroll() : null,
+        navigatorObservers: [if (kIsWeb) _PagePresentation()],
+        theme: ThemeData(
+          splashFactory: mobileWeb ? NoSplash.splashFactory : null,
+          pageTransitionsTheme: mobileWeb
+              ? const PageTransitionsTheme(
+                  builders: {
+                    TargetPlatform.iOS: _PageCut(),
+                    TargetPlatform.android: _PageCut(),
+                  },
+                )
+              : null,
+          fontFamily: 'Onest',
+          visualDensity: VisualDensity.standard,
+          materialTapTargetSize: MaterialTapTargetSize.padded,
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: InkColors.blue,
+            brightness: night ? Brightness.dark : Brightness.light,
+          ),
+          outlinedButtonTheme: const OutlinedButtonThemeData(
+            style: ButtonStyle(foregroundBuilder: inkMovement),
+          ),
+          textButtonTheme: const TextButtonThemeData(
+            style: ButtonStyle(foregroundBuilder: inkMovement),
+          ),
+          iconButtonTheme: const IconButtonThemeData(
+            style: ButtonStyle(foregroundBuilder: inkMovement),
+          ),
+          scaffoldBackgroundColor: night
+              ? EditionInks.night.cover
+              : InkColors.blue,
         ),
-        textButtonTheme: const TextButtonThemeData(
-          style: ButtonStyle(foregroundBuilder: inkMovement),
-        ),
-        iconButtonTheme: const IconButtonThemeData(
-          style: ButtonStyle(foregroundBuilder: inkMovement),
-        ),
-        scaffoldBackgroundColor: InkColors.blue,
+        home: child,
       ),
-      home: home,
+      child: home,
     );
   }
 }

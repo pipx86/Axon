@@ -51,11 +51,11 @@ class _PracticePageState extends State<PracticePage> {
     final open = await showDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
-        backgroundColor: InkColors.cream,
+        backgroundColor: dialog.inks.paper,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         title: Headline(today ? 'Это дело дня' : 'Заглянуть вперёд?', 26),
         contentTextStyle: Theme.of(dialog).textTheme.bodyLarge
-            ?.copyWith(color: InkColors.ink),
+            ?.copyWith(color: dialog.inks.text),
         content: Text(
           today
               ? 'В свободном режиме ты увидишь разбор заранее. Ответ не пойдёт в зачёт выпуска.'
@@ -63,14 +63,14 @@ class _PracticePageState extends State<PracticePage> {
         ),
         actions: [
           TextButton(
-            style: TextButton.styleFrom(foregroundColor: InkColors.blue),
+            style: TextButton.styleFrom(foregroundColor: dialog.inks.link),
             onPressed: () => Navigator.pop(dialog, false),
             child: const Text('Не раскрывать'),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: InkColors.ink,
-              foregroundColor: InkColors.cream,
+              backgroundColor: dialog.inks.text,
+              foregroundColor: dialog.inks.paper,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(6),
               ),
@@ -148,14 +148,16 @@ class _PracticePageState extends State<PracticePage> {
                         style: OutlinedButton.styleFrom(
                           padding: const EdgeInsets.symmetric(horizontal: 2),
                           minimumSize: const Size(0, 48),
-                          side: const BorderSide(
-                            color: InkColors.ink,
+                          side: BorderSide(
+                            color: context.inks.text,
                             width: 1.5,
                           ),
-                          backgroundColor: _level == i ? InkColors.ink : null,
+                          backgroundColor: _level == i
+                              ? context.inks.text
+                              : null,
                           foregroundColor: _level == i
-                              ? InkColors.cream
-                              : InkColors.ink,
+                              ? context.inks.paper
+                              : context.inks.text,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(4),
                           ),
@@ -237,11 +239,11 @@ class _PracticePageState extends State<PracticePage> {
         );
       }),
       const SizedBox(height: 26),
-      const Divider(color: InkColors.ink, thickness: 1.5),
+      Divider(color: context.inks.text, thickness: 1.5),
       const Caption('Архив  /  Логика  /  № 01'),
       TextButton.icon(
         style: TextButton.styleFrom(
-          foregroundColor: InkColors.blue,
+          foregroundColor: context.inks.link,
           alignment: Alignment.centerLeft,
           padding: EdgeInsets.zero,
         ),

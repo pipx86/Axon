@@ -84,7 +84,7 @@ class ProfilePage extends StatelessWidget {
           const SizedBox(height: 18),
           _Metric('Лучшая серия', pluralDays(log.bestStreak(day))),
           _Metric('Всего выпусков', '${history.length}'),
-          const Divider(height: 34, color: InkColors.ink, thickness: 1.5),
+          Divider(height: 34, color: context.inks.text, thickness: 1.5),
           const Headline('Твой уровень', 27),
           const SizedBox(height: 10),
           for (final track in Track.values)
@@ -95,7 +95,7 @@ class ProfilePage extends StatelessWidget {
             style: TextStyle(fontSize: 14),
           ),
           if (history.isNotEmpty) ...[
-            const Divider(height: 34, color: InkColors.ink, thickness: 1.5),
+            Divider(height: 34, color: context.inks.text, thickness: 1.5),
             const Caption('Последние выпуски'),
             for (final item in history.take(7))
               InkWell(
@@ -146,11 +146,11 @@ class _Metric extends StatelessWidget {
         ),
         Text(
           value,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 20,
             height: 1.2,
             fontWeight: FontWeight.w700,
-            color: InkColors.blue,
+            color: context.inks.link,
           ),
         ),
       ],
@@ -184,11 +184,11 @@ class _DayStamp extends StatelessWidget {
                     ? InkColors.blue
                     : edition.attempts.isNotEmpty
                     ? InkColors.orange
-                    : InkColors.cream,
+                    : context.inks.paper,
                 shape: BoxShape.circle,
                 border: Border.all(
                   width: today ? 2 : 1,
-                  color: today ? InkColors.blue : InkColors.ink,
+                  color: today ? context.inks.link : context.inks.text,
                 ),
               ),
               child: Center(
@@ -198,7 +198,12 @@ class _DayStamp extends StatelessWidget {
                         fit: BoxFit.scaleDown,
                         child: Text(
                           '${date.day}',
-                          style: const TextStyle(fontWeight: FontWeight.w700),
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: edition.attempts.isNotEmpty
+                                ? InkColors.ink
+                                : context.inks.text,
+                          ),
                         ),
                       ),
               ),

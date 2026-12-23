@@ -124,7 +124,7 @@ class _LogicExerciseState extends State<LogicExercise> {
             const SizedBox(height: 7),
             Text(story.proof),
             if (twist != null) ...[
-              const Divider(height: 28, thickness: 1.5, color: InkColors.ink),
+              Divider(height: 28, thickness: 1.5, color: context.inks.text),
               Text(
                 twist.question,
                 style: const TextStyle(
@@ -151,7 +151,7 @@ class _LogicExerciseState extends State<LogicExercise> {
               const SizedBox(height: 6),
               Text(twist.proof),
             ],
-            const Divider(height: 28, thickness: 1.5, color: InkColors.ink),
+            Divider(height: 28, thickness: 1.5, color: context.inks.text),
             Text(
               story.takeaway,
               style: const TextStyle(
@@ -221,8 +221,8 @@ class _Option extends StatelessWidget {
     child: OutlinedButton(
       onPressed: onPressed,
       style: OutlinedButton.styleFrom(
-        foregroundColor: selected ? InkColors.cream : InkColors.ink,
-        backgroundColor: selected ? InkColors.ink : Colors.transparent,
+        foregroundColor: selected ? context.inks.paper : context.inks.text,
+        backgroundColor: selected ? context.inks.text : Colors.transparent,
         textStyle: const TextStyle(
           fontFamily: 'Onest',
           fontWeight: FontWeight.w700,
@@ -233,7 +233,7 @@ class _Option extends StatelessWidget {
         minimumSize: const Size.fromHeight(48),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-        side: const BorderSide(color: InkColors.ink, width: 1.5),
+        side: BorderSide(color: context.inks.text, width: 1.5),
         animationDuration: MediaQuery.disableAnimationsOf(context)
             ? Duration.zero
             : const Duration(milliseconds: 160),
@@ -244,7 +244,7 @@ class _Option extends StatelessWidget {
             _letters[index],
             style: TextStyle(
               fontFamily: 'IBM Plex Mono',
-              color: selected ? InkColors.orange : InkColors.blue,
+              color: selected ? context.inks.paper : context.inks.link,
             ),
           ),
           const SizedBox(width: 14),
@@ -252,7 +252,7 @@ class _Option extends StatelessWidget {
           SizedBox(
             width: 25,
             child: selected
-                ? const Icon(Icons.check, size: 19, color: InkColors.cream)
+                ? Icon(Icons.check, size: 19, color: context.inks.paper)
                 : null,
           ),
         ],
@@ -292,7 +292,7 @@ class _Evidence extends StatelessWidget {
           fontSize: 13,
           height: 1.25,
           fontWeight: FontWeight.w700,
-          color: reveal ? InkColors.ink : InkColors.blue,
+          color: reveal ? context.inks.text : context.inks.link,
         ),
       );
       if (!linked || onSelect == null) return label;
@@ -320,11 +320,14 @@ class _Evidence extends StatelessWidget {
                 AspectRatio(
                   aspectRatio: 324 / 132,
                   child: RepaintBoundary(
-                    child: CustomPaint(
-                      painter: _Plate(
-                        story.scene,
-                        reveal,
-                        linked ? selection : null,
+                    child: ColoredBox(
+                      color: reveal ? InkColors.orange : InkColors.cream,
+                      child: CustomPaint(
+                        painter: _Plate(
+                          story.scene,
+                          reveal,
+                          linked ? selection : null,
+                        ),
                       ),
                     ),
                   ),

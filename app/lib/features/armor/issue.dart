@@ -174,7 +174,8 @@ class _Page extends StatelessWidget {
                           child: Semantics(
                             image: true,
                             label: 'На крыльях много пробоин, на корпусе несколько, на моторах нет. Зону можно выбрать кнопками под схемой.',
-                            child: SizedBox(
+                            child: Container(
+                              color: InkColors.cream,
                               width: double.infinity,
                               height: width * .68,
                               child: PlaneDiagram(
@@ -205,7 +206,8 @@ class _Page extends StatelessWidget {
                           child: Semantics(
                             image: true,
                             label: 'Пять самолётов вернулись. Три пустых силуэта обозначают тех, о ком у нас нет данных.',
-                            child: SizedBox(
+                            child: Container(
+                              color: InkColors.orange,
                               width: double.infinity,
                               height: width * (short ? .46 : .56),
                               child: const FleetArt(),
@@ -225,8 +227,8 @@ class _Page extends StatelessWidget {
                       const SizedBox(height: 8),
                       Text(zone.explanation),
                       SizedBox(height: gap),
-                      const Divider(
-                        color: InkColors.ink,
+                      Divider(
+                        color: context.inks.text,
                         height: 2,
                         thickness: 1.5,
                       ),
@@ -277,9 +279,9 @@ class _Options extends StatelessWidget {
               fontWeight: FontWeight.w700,
               fontSize: 14,
             ),
-            foregroundColor: active ? InkColors.cream : InkColors.ink,
-            backgroundColor: active ? InkColors.ink : Colors.transparent,
-            side: const BorderSide(color: InkColors.ink, width: 1.5),
+            foregroundColor: active ? context.inks.paper : context.inks.text,
+            backgroundColor: active ? context.inks.text : Colors.transparent,
+            side: BorderSide(color: context.inks.text, width: 1.5),
             padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 3),
             minimumSize: const Size.fromHeight(48),
             shape: RoundedRectangleBorder(

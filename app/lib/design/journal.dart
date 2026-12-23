@@ -180,10 +180,10 @@ class IssueAction extends StatelessWidget {
           child: child,
         );
       },
-      backgroundColor: light ? InkColors.cream : InkColors.ink,
-      foregroundColor: light ? InkColors.ink : InkColors.cream,
-      disabledBackgroundColor: InkColors.ink.withValues(alpha: .42),
-      disabledForegroundColor: InkColors.cream,
+      backgroundColor: light ? InkColors.cream : context.inks.text,
+      foregroundColor: light ? InkColors.ink : context.inks.paper,
+      disabledBackgroundColor: context.inks.text.withValues(alpha: .42),
+      disabledForegroundColor: context.inks.paper,
       textStyle: const TextStyle(
         fontFamily: 'Onest',
         fontWeight: FontWeight.w700,

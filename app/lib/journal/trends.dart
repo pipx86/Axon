@@ -51,7 +51,7 @@ class TrackLineup extends StatelessWidget {
         style: TextStyle(fontSize: 14),
       ),
       const SizedBox(height: 10),
-      const Divider(color: InkColors.ink, height: 2, thickness: 1.6),
+      Divider(color: context.inks.text, height: 2, thickness: 1.6),
       for (final track in Track.values) _row(context, track),
     ],
   );
@@ -96,9 +96,9 @@ class TrackLineup extends StatelessWidget {
                       children: [
                         Text(
                           track.label,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 18,
-                            color: InkColors.blue,
+                            color: context.inks.link,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -121,12 +121,12 @@ class TrackLineup extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 10),
-                const Icon(Icons.arrow_forward, color: InkColors.blue),
+                Icon(Icons.arrow_forward, color: context.inks.link),
               ],
             ),
           ),
         ),
-        const Divider(color: InkColors.ink, height: 1),
+        Divider(color: context.inks.text, height: 1),
       ],
     );
   }
@@ -148,6 +148,8 @@ class WeeklyLink extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
     color: InkColors.orange,
+    textStyle: DefaultTextStyle.of(context).style
+        .copyWith(color: InkColors.ink),
     child: InkWell(
       onTap: () {
         JournalSound.leaf.play();
@@ -196,7 +198,7 @@ class _WeeklyPage extends StatelessWidget {
         padding: EdgeInsets.zero,
         children: [
           ColoredBox(
-            color: InkColors.blue,
+            color: context.inks.cover,
             child: DefaultTextStyle.merge(
               style: const TextStyle(color: InkColors.cream),
               child: Column(
@@ -266,12 +268,8 @@ class _WeeklyPage extends StatelessWidget {
                 ] else ...[
                   const Caption('Верные ответы  /  По сложности'),
                   const SizedBox(height: 8),
-                  const Divider(
-                    color: InkColors.ink,
-                    height: 2,
-                    thickness: 1.6,
-                  ),
-                  for (final track in Track.values) _breakdown(track),
+                  Divider(color: context.inks.text, height: 2, thickness: 1.6),
+                  for (final track in Track.values) _breakdown(context, track),
                   if (week.includesArchive)
                     const Padding(
                       padding: EdgeInsets.only(top: 12),
@@ -316,12 +314,12 @@ class _WeeklyPage extends StatelessWidget {
     children: [Headline(value, 34), const SizedBox(height: 6), Caption(title)],
   );
 
-  Widget _breakdown(Track track) {
+  Widget _breakdown(BuildContext context, Track track) {
     final row = week.results[track.index];
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 12),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: InkColors.ink)),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: context.inks.text)),
       ),
       child: Wrap(
         alignment: WrapAlignment.spaceBetween,
@@ -331,10 +329,10 @@ class _WeeklyPage extends StatelessWidget {
         children: [
           Text(
             track.label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 19,
               fontWeight: FontWeight.w700,
-              color: InkColors.blue,
+              color: context.inks.link,
             ),
           ),
           if (row.isEmpty)
@@ -446,7 +444,7 @@ class _TrendPageState extends State<_TrendPage> {
             style: TextStyle(fontSize: 14),
           ),
           const SizedBox(height: 8),
-          const Divider(color: InkColors.ink, height: 2, thickness: 1.5),
+          Divider(color: context.inks.text, height: 2, thickness: 1.5),
           for (final (i, level) in widget.stats.levels.indexed)
             _record(i + 1, level.best),
           const SizedBox(height: 20),
@@ -458,7 +456,7 @@ class _TrendPageState extends State<_TrendPage> {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Headline(_fraction(stats.previous), 30),
-                const Icon(Icons.arrow_forward, color: InkColors.ink),
+                Icon(Icons.arrow_forward, color: context.inks.text),
                 Headline(_fraction(stats.recent), 30),
               ],
             ),
@@ -486,10 +484,10 @@ class _TrendPageState extends State<_TrendPage> {
       selected: active,
       button: true,
       child: Material(
-        color: active ? InkColors.blue : InkColors.cream,
+        color: active ? context.inks.link : context.inks.paper,
         animationDuration: Duration.zero,
-        shape: const RoundedRectangleBorder(
-          side: BorderSide(color: InkColors.blue, width: 1.5),
+        shape: RoundedRectangleBorder(
+          side: BorderSide(color: context.inks.link, width: 1.5),
         ),
         child: InkWell(
           onTap: () {
@@ -504,7 +502,7 @@ class _TrendPageState extends State<_TrendPage> {
             child: Text(
               '$days дней',
               style: TextStyle(
-                color: active ? InkColors.cream : InkColors.blue,
+                color: active ? context.inks.paper : context.inks.link,
                 fontFamily: 'Onest',
                 fontWeight: FontWeight.w700,
                 fontSize: 16,
@@ -530,8 +528,8 @@ class _TrendPageState extends State<_TrendPage> {
         child: Container(
           constraints: const BoxConstraints(minHeight: 52),
           padding: const EdgeInsets.symmetric(vertical: 9),
-          decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: InkColors.ink)),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: context.inks.text)),
           ),
           child: Row(
             children: [
@@ -539,7 +537,7 @@ class _TrendPageState extends State<_TrendPage> {
                 active
                     ? Icons.radio_button_checked
                     : Icons.radio_button_unchecked,
-                color: active ? InkColors.blue : InkColors.ink,
+                color: active ? context.inks.link : context.inks.text,
                 size: 20,
               ),
               const SizedBox(width: 8),
@@ -562,9 +560,9 @@ class _TrendPageState extends State<_TrendPage> {
                       best == null
                           ? '—'
                           : '${best.score.correct}/${best.score.total}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.w700,
-                        color: InkColors.blue,
+                        color: context.inks.link,
                       ),
                     ),
                   ],
@@ -621,7 +619,7 @@ class _Chart extends StatelessWidget {
             children: [
               const SizedBox(height: 8),
               CustomPaint(
-                painter: _Plot(points),
+                painter: _Plot(points, context.inks),
                 size: const Size(double.infinity, 114),
               ),
               const SizedBox(height: 10),
@@ -643,14 +641,15 @@ class _Chart extends StatelessWidget {
 }
 
 class _Plot extends CustomPainter {
-  const _Plot(this.points);
+  const _Plot(this.points, this.inks);
+  final EditionInks inks;
   final List<DayPoint> points;
 
   @override
   void paint(Canvas canvas, Size size) {
     final unit = size.width / points.length;
     final pen = Paint()
-      ..color = const Color(0x50131822)
+      ..color = inks.line
       ..strokeWidth = 1;
     for (final y in [0.0, size.height / 2, size.height]) {
       canvas.drawLine(Offset(0, y), Offset(size.width, y), pen);
@@ -661,11 +660,7 @@ class _Plot extends CustomPainter {
       if (score != null) {
         final height = size.height * score.correct / score.total;
         if (height == 0) {
-          canvas.drawCircle(
-            Offset(x, size.height),
-            3,
-            pen..color = InkColors.blue,
-          );
+          canvas.drawCircle(Offset(x, size.height), 3, pen..color = inks.link);
         } else {
           final bar = Rect.fromLTRB(
             x - unit * .32,
@@ -673,7 +668,7 @@ class _Plot extends CustomPainter {
             x + unit * .32,
             size.height,
           );
-          canvas.drawRect(bar, pen..color = InkColors.blue);
+          canvas.drawRect(bar, pen..color = inks.link);
           canvas.drawRect(
             Rect.fromLTWH(bar.left, bar.top, bar.width, 3),
             pen..color = InkColors.orange,
@@ -685,7 +680,7 @@ class _Plot extends CustomPainter {
           Offset(x - 2, size.height - 4),
           Offset(x + 2, size.height - 12),
           pen
-            ..color = InkColors.ink
+            ..color = inks.text
             ..strokeWidth = 1.8,
         );
       }
@@ -693,5 +688,6 @@ class _Plot extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Plot oldDelegate) => points != oldDelegate.points;
+  bool shouldRepaint(_Plot oldDelegate) =>
+      points != oldDelegate.points || inks != oldDelegate.inks;
 }

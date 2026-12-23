@@ -121,7 +121,7 @@ class _MemoryExerciseState extends State<MemoryExercise> {
                 detail: question.detail,
                 response: _answers[i],
               ),
-            const Divider(height: 2, thickness: 1.5, color: InkColors.ink),
+            Divider(height: 2, thickness: 1.5, color: context.inks.text),
             const SizedBox(height: 14),
             Text(
               _score.insight,
@@ -210,10 +210,10 @@ class _Option extends StatelessWidget {
     child: OutlinedButton(
       onPressed: onSelect,
       style: OutlinedButton.styleFrom(
-        foregroundColor: selected ? InkColors.cream : InkColors.ink,
-        backgroundColor: selected ? InkColors.ink : Colors.transparent,
+        foregroundColor: selected ? context.inks.paper : context.inks.text,
+        backgroundColor: selected ? context.inks.text : Colors.transparent,
         minimumSize: const Size.fromHeight(52),
-        side: const BorderSide(color: InkColors.ink, width: 1.5),
+        side: BorderSide(color: context.inks.text, width: 1.5),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
         textStyle: const TextStyle(
@@ -285,7 +285,7 @@ class _Evidence extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Divider(height: 2, thickness: 1.5, color: InkColors.ink),
+        Divider(height: 2, thickness: 1.5, color: context.inks.text),
         const SizedBox(height: 12),
         if (large) ...[
           crop,

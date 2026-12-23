@@ -41,17 +41,17 @@ class FocusLevels extends StatelessWidget {
         children: [Caption('Сложность'), Caption('На запоминание')],
       ),
       const SizedBox(height: 8),
-      const Divider(height: 2, thickness: 1.5, color: InkColors.ink),
+      Divider(height: 2, thickness: 1.5, color: context.inks.text),
       for (final pace in FocusPace.values) ...[
-        _option(pace),
-        const Divider(height: 1, thickness: 1, color: InkColors.ink),
+        _option(context.inks, pace),
+        Divider(height: 1, thickness: 1, color: context.inks.text),
       ],
     ],
   );
 
-  Widget _option(FocusPace pace) {
+  Widget _option(EditionInks inks, FocusPace pace) {
     final active = pace == value;
-    final color = active ? InkColors.blue : InkColors.ink;
+    final color = active ? inks.link : inks.text;
     void select() {
       if (active) return;
       JournalSound.press.play();
@@ -180,7 +180,7 @@ class _Poster extends StatelessWidget {
       child: SizedBox(
         height: height,
         child: ColoredBox(
-          color: InkColors.blue,
+          color: context.inks.cover,
           child: Stack(
             alignment: Alignment.center,
             children: [
@@ -257,8 +257,8 @@ class FocusPage extends StatelessWidget {
               Row(
                 children: [
                   ColorFiltered(
-                    colorFilter: const ColorFilter.mode(
-                      InkColors.blue,
+                    colorFilter: ColorFilter.mode(
+                      context.inks.link,
                       BlendMode.srcIn,
                     ),
                     child: Wordmark(width: width * .23),
@@ -273,7 +273,7 @@ class FocusPage extends StatelessWidget {
                   if (onExit != null)
                     IconButton(
                       tooltip: exitLabel,
-                      color: InkColors.ink,
+                      color: context.inks.text,
                       onPressed: onExit,
                       icon: const Icon(Icons.close),
                     )
@@ -281,7 +281,7 @@ class FocusPage extends StatelessWidget {
                     const SizedBox(height: 48),
                 ],
               ),
-              const Divider(height: 2, thickness: 1.5, color: InkColors.ink),
+              Divider(height: 2, thickness: 1.5, color: context.inks.text),
               SizedBox(height: gap),
               Expanded(child: child),
               if (action != null) ...[SizedBox(height: gap), action!],

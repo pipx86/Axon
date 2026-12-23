@@ -30,15 +30,17 @@ class JournalTabs extends StatelessWidget {
     const tabs = JournalSection.values;
     final still = mobileWeb || MediaQuery.disableAnimationsOf(context);
     return Material(
-      color: InkColors.cream,
+      color: context.inks.paper,
+      animationDuration: Duration.zero,
       child: SafeArea(
         top: false,
         child: Stack(
           children: [
-            const Divider(height: 2, thickness: 1.5, color: InkColors.ink),
+            Divider(height: 2, thickness: 1.5, color: context.inks.text),
             Row(
               children: [
-                for (final section in tabs) Expanded(child: _tab(section)),
+                for (final section in tabs)
+                  Expanded(child: _tab(section, context.inks)),
               ],
             ),
             IgnorePointer(
@@ -71,7 +73,7 @@ class JournalTabs extends StatelessWidget {
     );
   }
 
-  Widget _tab(JournalSection section) {
+  Widget _tab(JournalSection section, EditionInks inks) {
     final active = section == current;
     return Semantics(
       selected: active,
@@ -82,8 +84,8 @@ class JournalTabs extends StatelessWidget {
           if (!active) JournalSound.leaf.play();
           onSelect(section);
         },
-        hoverColor: const Color(0x12193ED3),
-        focusColor: const Color(0x26193ED3),
+        hoverColor: inks.link.withValues(alpha: .08),
+        focusColor: inks.link.withValues(alpha: .16),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(4, 9, 4, 8),
           child: Column(
@@ -91,7 +93,7 @@ class JournalTabs extends StatelessWidget {
             children: [
               CustomPaint(
                 size: const Size(30, 26),
-                painter: _SectionPrint(section, active),
+                painter: _SectionPrint(section, active, inks),
               ),
               const SizedBox(height: 4),
               SizedBox(
@@ -106,7 +108,7 @@ class JournalTabs extends StatelessWidget {
                       fontWeight: FontWeight.w700,
                       letterSpacing: -.3,
                       height: 1.15,
-                      color: active ? InkColors.blue : InkColors.ink,
+                      color: active ? inks.link : inks.text,
                     ),
                   ),
                 ),
@@ -121,13 +123,14 @@ class JournalTabs extends StatelessWidget {
 
 /// Four small two-ink cuts: a spread, a deck, a perforated stamp and a chart.
 class _SectionPrint extends CustomPainter {
-  const _SectionPrint(this.section, this.active);
+  const _SectionPrint(this.section, this.active, this.inks);
+  final EditionInks inks;
   final JournalSection section;
   final bool active;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final ink = active ? InkColors.blue : InkColors.ink;
+    final ink = active ? inks.link : inks.text;
     final accent = active ? InkColors.orange : ink;
     final pen = Paint()
       ..color = ink
@@ -135,7 +138,7 @@ class _SectionPrint extends CustomPainter {
       ..strokeJoin = StrokeJoin.round
       ..strokeCap = StrokeCap.round
       ..strokeWidth = 1.9;
-    final fill = Paint()..color = active ? ink : InkColors.cream;
+    final fill = Paint()..color = active ? ink : inks.paper;
     switch (section) {
       case JournalSection.today:
         final spread = Path()
@@ -148,7 +151,7 @@ class _SectionPrint extends CustomPainter {
           ..close();
         canvas.drawPath(spread, fill);
         canvas.drawPath(spread, pen);
-        if (active) pen.color = InkColors.cream;
+        if (active) pen.color = inks.paper;
         canvas.drawLine(const Offset(15, 6), const Offset(15, 22), pen);
         for (final y in [9.0, 13.0]) {
           canvas.drawLine(Offset(6, y), Offset(11, y + 1), pen);
@@ -189,13 +192,13 @@ class _SectionPrint extends CustomPainter {
             ..lineTo(-6, 0)
             ..lineTo(-2, -2)
             ..close(),
-          fill..color = active ? InkColors.cream : ink,
+          fill..color = active ? inks.paper : ink,
         );
         if (active) canvas.drawCircle(Offset.zero, 2, fill..color = accent);
         canvas.restore();
       case JournalSection.album:
         canvas.drawRect(const Rect.fromLTRB(4, 2, 26, 24), fill..color = ink);
-        fill.color = InkColors.cream;
+        fill.color = inks.paper;
         for (var n = 0; n < 5; n++) {
           final p = n * 4.5;
           canvas.drawCircle(Offset(4, 4 + p), 1.25, fill);
@@ -213,7 +216,7 @@ class _SectionPrint extends CustomPainter {
             ..lineTo(20, 13)
             ..lineTo(22, 19)
             ..close(),
-          fill..color = active ? InkColors.cream : ink,
+          fill..color = active ? inks.paper : ink,
         );
       case JournalSection.progress:
         for (var i = 0; i < 3; i++) {
@@ -226,5 +229,7 @@ class _SectionPrint extends CustomPainter {
 
   @override
   bool shouldRepaint(_SectionPrint oldDelegate) =>
-      section != oldDelegate.section || active != oldDelegate.active;
+      section != oldDelegate.section ||
+      active != oldDelegate.active ||
+      inks != oldDelegate.inks;
 }

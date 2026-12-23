@@ -83,7 +83,7 @@ class _StagesState extends State<_Stages> {
 
   @override
   Widget build(BuildContext context) {
-    const rule = Divider(height: 2, color: InkColors.ink, thickness: 1.5);
+    final rule = Divider(height: 2, color: context.inks.text, thickness: 1.5);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -115,7 +115,7 @@ class _StagesState extends State<_Stages> {
                   const SizedBox(width: 8),
                   Icon(
                     _expanded ? Icons.remove : Icons.add,
-                    color: InkColors.ink,
+                    color: context.inks.text,
                   ),
                 ],
               ),
@@ -172,7 +172,7 @@ class PracticeResult extends StatelessWidget {
         Headline(track.label, 44),
         const SizedBox(height: 22),
         _Score(attempt.score.correct, attempt.score.total, attempt.seconds),
-        const Divider(color: InkColors.ink, thickness: 1.5, height: 36),
+        Divider(color: context.inks.text, thickness: 1.5, height: 36),
         Caption('Уровень ${attempt.level}  ·  На заметку'),
         const SizedBox(height: 12),
         Text(

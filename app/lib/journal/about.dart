@@ -9,7 +9,7 @@ import '../training/journal_log.dart';
 import 'components.dart';
 import 'format.dart';
 
-const _version = '1.3.0-dev.2 (16)';
+const _version = '1.3.0-dev.3 (17)';
 
 class AboutAxon extends StatelessWidget {
   const AboutAxon({super.key, required this.log, required this.armor});
@@ -20,7 +20,7 @@ class AboutAxon extends StatelessWidget {
     final agreed = await showDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
-        backgroundColor: InkColors.cream,
+        backgroundColor: dialog.inks.paper,
         title: const Text('Удалить прогресс?'),
         content: const Text(
           'На этом устройстве исчезнут результаты выпусков, альбом марок, серия, уровни и отметка о прохождении самолёта. Отменить это нельзя.',
@@ -76,7 +76,7 @@ class AboutAxon extends StatelessWidget {
         const Text(
           'Это результаты игр, а не измерение IQ, диагноз или оценка твоих способностей.',
         ),
-        const Divider(color: InkColors.ink, thickness: 1.5, height: 36),
+        Divider(color: context.inks.text, thickness: 1.5, height: 36),
         const Caption('Твои данные'),
         const SizedBox(height: 12),
         const Text(
@@ -105,9 +105,9 @@ class AboutAxon extends StatelessWidget {
         ),
         TextButton(
           onPressed: () => _erase(context),
-          child: const Text(
+          child: Text(
             'Удалить прогресс на устройстве',
-            style: TextStyle(color: InkColors.ink),
+            style: TextStyle(color: context.inks.text),
           ),
         ),
       ],
@@ -225,8 +225,8 @@ class _FeedbackState extends State<_FeedbackPage> {
           ),
           if (canShare)
             CheckboxListTile(
-              activeColor: InkColors.blue,
-              checkColor: InkColors.cream,
+              activeColor: context.inks.link,
+              checkColor: context.inks.paper,
               contentPadding: EdgeInsets.zero,
               value: _includeDays,
               onChanged: (value) => setState(() {
@@ -268,8 +268,8 @@ class _FeedbackState extends State<_FeedbackPage> {
             if (!_confirmed)
               OutlinedButton(
                 style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: InkColors.blue),
-                  foregroundColor: InkColors.blue,
+                  side: BorderSide(color: context.inks.link),
+                  foregroundColor: context.inks.link,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(6),
                   ),
@@ -279,7 +279,7 @@ class _FeedbackState extends State<_FeedbackPage> {
                 child: const Text('Подтвердить дату начала'),
               ),
           ],
-          const Divider(color: InkColors.ink, height: 28),
+          Divider(color: context.inks.text, height: 28),
           const Text(
             'Ничего не отправляется автоматически. Ты сам решаешь, кому передать текст. При выходе черновик исчезнет.',
           ),

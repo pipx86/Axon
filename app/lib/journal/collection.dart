@@ -83,7 +83,7 @@ class AlbumLink extends StatelessWidget {
       );
     }
     return Material(
-      color: InkColors.blue,
+      color: context.inks.cover,
       child: InkWell(
         onTap: open,
         child: Padding(
@@ -149,7 +149,7 @@ class _IssueNote extends StatelessWidget {
       mark.issue.attempts.last.score.insight,
       style: TextStyle(
         fontFamily: 'Onest',
-        color: InkColors.blue,
+        color: context.inks.link,
         fontSize: compact ? 17 : 20,
         height: 1.16,
         letterSpacing: -.55,
@@ -157,22 +157,22 @@ class _IssueNote extends StatelessWidget {
       ),
     );
     final stamp = _Postmarked(mark, animate: justCompleted);
-    const link = Row(
+    final link = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Flexible(
           child: Text(
             'Открыть альбом',
-            style: TextStyle(color: InkColors.blue),
+            style: TextStyle(color: context.inks.link),
           ),
         ),
-        SizedBox(width: 4),
-        Icon(Icons.arrow_forward, color: InkColors.blue, size: 19),
+        const SizedBox(width: 4),
+        Icon(Icons.arrow_forward, color: context.inks.link, size: 19),
       ],
     );
     final rule = Divider(
       height: compact ? 14 : 22,
-      color: InkColors.ink,
+      color: context.inks.text,
       thickness: 1,
     );
     return Column(
@@ -180,7 +180,7 @@ class _IssueNote extends StatelessWidget {
       children: [
         const Perforation(),
         Material(
-          color: InkColors.cream,
+          color: context.inks.paper,
           child: InkWell(
             onTap: open,
             child: Padding(
@@ -189,7 +189,7 @@ class _IssueNote extends StatelessWidget {
                   : const EdgeInsets.fromLTRB(14, 14, 14, 12),
               child: DefaultTextStyle(
                 style: TextStyle(
-                  color: InkColors.ink,
+                  color: context.inks.text,
                   fontFamily: 'Onest',
                   fontWeight: FontWeight.w700,
                   fontSize: compact ? 14 : 15,
@@ -365,7 +365,7 @@ class _StampAlbumState extends State<StampAlbum> {
       padding: EdgeInsets.zero,
       children: [
         ColoredBox(
-          color: InkColors.blue,
+          color: context.inks.cover,
           child: DefaultTextStyle.merge(
             style: const TextStyle(color: InkColors.cream),
             child: Column(
@@ -419,7 +419,7 @@ class _StampAlbumState extends State<StampAlbum> {
                   if (_last > 0)
                     IconButton(
                       tooltip: 'Предыдущий лист',
-                      color: InkColors.blue,
+                      color: context.inks.link,
                       icon: const Icon(Icons.arrow_back),
                       onPressed: _page == 0 ? null : () => _turn(_page - 1),
                     ),
@@ -446,13 +446,13 @@ class _StampAlbumState extends State<StampAlbum> {
                   if (_last > 0)
                     IconButton(
                       tooltip: 'Следующий лист',
-                      color: InkColors.blue,
+                      color: context.inks.link,
                       icon: const Icon(Icons.arrow_forward),
                       onPressed: _page == _last ? null : () => _turn(_page + 1),
                     ),
                 ],
               ),
-              const Divider(height: 2, thickness: 1.5, color: InkColors.ink),
+              Divider(height: 2, thickness: 1.5, color: context.inks.text),
               const SizedBox(height: 13),
               GridView.builder(
                 padding: EdgeInsets.zero,
@@ -474,7 +474,7 @@ class _StampAlbumState extends State<StampAlbum> {
                     : _Vacancy(i + 1),
               ),
               const SizedBox(height: 16),
-              const Divider(height: 2, thickness: 1, color: InkColors.ink),
+              Divider(height: 2, thickness: 1, color: context.inks.text),
               const SizedBox(height: 12),
               Text(
                 _page < _last
@@ -541,14 +541,14 @@ class _Vacancy extends StatelessWidget {
     child: Padding(
       padding: const EdgeInsets.all(5),
       child: CustomPaint(
-        painter: const _Mount(),
+        painter: _Mount(context.inks.line),
         child: Center(
           child: Text(
             _number(number),
             textScaler: TextScaler.noScaling,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 19,
-              color: Color(0x8875684D),
+              color: context.inks.text.withValues(alpha: .5),
               fontFamily: 'IBM Plex Mono',
               fontWeight: FontWeight.w700,
             ),
@@ -560,12 +560,13 @@ class _Vacancy extends StatelessWidget {
 }
 
 class _Mount extends CustomPainter {
-  const _Mount();
+  const _Mount(this.line);
+  final Color line;
   @override
   void paint(Canvas canvas, Size size) {
     final edge = size.width;
     final pen = Paint()
-      ..color = const Color(0x668D805D)
+      ..color = line
       ..strokeWidth = 1.2;
     canvas.drawRect(
       Offset.zero & size,
@@ -580,7 +581,7 @@ class _Mount extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Mount oldDelegate) => false;
+  bool shouldRepaint(_Mount oldDelegate) => oldDelegate.line != line;
 }
 
 class _Print extends StatelessWidget {
@@ -612,7 +613,7 @@ class _Postcard extends StatelessWidget {
         padding: EdgeInsets.zero,
         children: [
           ColoredBox(
-            color: InkColors.blue,
+            color: context.inks.cover,
             child: DefaultTextStyle.merge(
               style: const TextStyle(color: InkColors.cream),
               child: Column(
@@ -657,7 +658,7 @@ class _Postcard extends StatelessWidget {
                   alignment: Alignment.centerLeft,
                   child: Headline(mark.stamp.motif.title, 38),
                 ),
-                const Divider(height: 32, color: InkColors.ink, thickness: 1.5),
+                Divider(height: 32, color: context.inks.text, thickness: 1.5),
                 const Caption('На обороте  /  Мысль дня'),
                 const SizedBox(height: 12),
                 Text(

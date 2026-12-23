@@ -15,6 +15,8 @@ import '../training/run.dart';
 import 'about.dart';
 import 'collection.dart';
 import 'components.dart';
+import 'controls.dart';
+import 'eye.dart';
 import 'cover_art.dart';
 import 'format.dart';
 import 'navigation.dart';
@@ -35,6 +37,7 @@ class _JournalHomeState extends State<JournalHome> with WidgetsBindingObserver {
   late DateTime _now;
   Timer? _boundary;
   final _pointer = ValueNotifier<Offset?>(null);
+  final _music = JournalMusic();
   JournalSection _section = JournalSection.today;
   final _scroll = {JournalSection.today: ScrollController()};
 
@@ -106,6 +109,7 @@ class _JournalHomeState extends State<JournalHome> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    _music.foreground = state == AppLifecycleState.resumed;
     if (state == AppLifecycleState.resumed) setState(_syncDate);
   }
 
@@ -114,6 +118,7 @@ class _JournalHomeState extends State<JournalHome> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _boundary?.cancel();
     _pointer.dispose();
+    _music.dispose();
     for (final controller in _scroll.values) {
       controller.dispose();
     }
@@ -224,15 +229,17 @@ class _JournalHomeState extends State<JournalHome> with WidgetsBindingObserver {
           );
           final large = MediaQuery.textScalerOf(context).scale(16) > 19;
           return ColoredBox(
-            color: InkColors.cream,
+            color: context.inks.paper,
             child: SingleChildScrollView(
               primary: true,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Material(
-                    color: InkColors.blue,
-                    textStyle: DefaultTextStyle.of(context).style,
+                    color: context.inks.cover,
+                    animationDuration: Duration.zero,
+                    textStyle: DefaultTextStyle.of(context).style
+                        .copyWith(color: InkColors.cream),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -243,6 +250,7 @@ class _JournalHomeState extends State<JournalHome> with WidgetsBindingObserver {
                             children: [
                               _Header(
                                 width: width,
+                                music: _music,
                                 pointer: _pointer,
                                 streak: streak,
                                 stats: stats,
@@ -318,9 +326,10 @@ class _JournalHomeState extends State<JournalHome> with WidgetsBindingObserver {
                     ),
                   ),
                   Material(
-                    color: InkColors.cream,
+                    color: context.inks.paper,
+                    animationDuration: Duration.zero,
                     textStyle: DefaultTextStyle.of(context).style
-                        .copyWith(color: InkColors.ink),
+                        .copyWith(color: context.inks.text),
                     child: Padding(
                       padding: EdgeInsets.fromLTRB(inset, 13, inset, 10),
                       child: Column(
@@ -343,10 +352,10 @@ class _JournalHomeState extends State<JournalHome> with WidgetsBindingObserver {
                             ],
                           ),
                           const SizedBox(height: 8),
-                          const Divider(
+                          Divider(
                             height: 2,
                             thickness: 2,
-                            color: InkColors.ink,
+                            color: context.inks.text,
                           ),
                           for (final track in Track.values)
                             TrackLine(
@@ -376,25 +385,31 @@ class _JournalHomeState extends State<JournalHome> with WidgetsBindingObserver {
 class _Header extends StatelessWidget {
   const _Header({
     required this.width,
+    required this.music,
     required this.pointer,
     required this.streak,
     required this.stats,
   });
   final double width;
   final ValueNotifier<Offset?> pointer;
+  final JournalMusic music;
   final int streak;
   final VoidCallback stats;
 
   @override
   Widget build(BuildContext context) => Row(
     children: [
-      Wordmark(width: width * .28, gaze: pointer),
+      Wordmark(
+        width: width * .28,
+        gaze: pointer,
+        onEye: () => openEye(context),
+      ),
       const SizedBox(width: 8),
       Expanded(
         child: Row(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
-            const SoundSwitch(),
+            JournalControls(music: music),
             Flexible(
               child: Semantics(
                 label: 'Мой прогресс',

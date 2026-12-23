@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'app.dart';
-import 'design/sound.dart';
+import 'design/preferences.dart';
 import 'features/armor/armor.dart';
 import 'features/focus/stamp_art.dart';
 import 'journal/cover_art.dart';
@@ -18,7 +18,7 @@ Future<void> main() async {
       yield LicenseEntryWithLineBreaks([font], text);
     }
     yield LicenseEntryWithLineBreaks(const [
-      'Звуки интерфейса',
+      'Звуки и музыка',
     ], await rootBundle.loadString('assets/sounds/CC0.txt'));
   });
   final store = LocalProgressStore();
@@ -27,7 +27,7 @@ Future<void> main() async {
   await Future.wait([
     controller.restore(),
     log.restore(),
-    JournalSound.restore(),
+    ReaderOptions.restore(),
     if (kIsWeb) StampArt.loadSheet(),
     if (kIsWeb) PostBackdrop.load(),
   ]);

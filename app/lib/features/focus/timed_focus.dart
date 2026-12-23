@@ -152,13 +152,13 @@ class _ComparisonState extends State<_Comparison> {
                 constraints: const BoxConstraints(minHeight: 48),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: active ? InkColors.ink : null,
-                  border: Border.all(color: InkColors.ink, width: 1.5),
+                  color: active ? context.inks.text : null,
+                  border: Border.all(color: context.inks.text, width: 1.5),
                   borderRadius: BorderRadius.circular(5),
                 ),
                 child: DefaultTextStyle.merge(
                   style: TextStyle(
-                    color: active ? InkColors.cream : InkColors.ink,
+                    color: active ? context.inks.paper : context.inks.text,
                   ),
                   child: Caption(label),
                 ),
@@ -237,7 +237,7 @@ class _ComparisonState extends State<_Comparison> {
                 ],
               ),
               if (widget.score != null) ...[
-                const Divider(height: 20, thickness: 1.5, color: InkColors.ink),
+                Divider(height: 20, thickness: 1.5, color: context.inks.text),
                 Caption('С первого раза: ${widget.score} из 3'),
               ],
             ],
@@ -461,7 +461,13 @@ class _TimedSheetState extends State<_TimedSheet>
                 ? null
                 : RepaintBoundary(
                     child: CustomPaint(
-                      painter: _TimeBar(_clock, _study, _duration, _reduced),
+                      painter: _TimeBar(
+                        _clock,
+                        _study,
+                        _duration,
+                        _reduced,
+                        context.inks,
+                      ),
                     ),
                   ),
           ),
@@ -504,8 +510,10 @@ class _TimedSheetState extends State<_TimedSheet>
 }
 
 class _TimeBar extends CustomPainter {
-  _TimeBar(this.clock, this.study, this.duration, this.reduced)
+  _TimeBar(this.clock, this.study, this.duration, this.reduced, this.inks)
     : super(repaint: clock);
+
+  final EditionInks inks;
 
   final Animation<double> clock;
   final int study;
@@ -518,7 +526,7 @@ class _TimeBar extends CustomPainter {
     final left = max(0.0, study - clock.value * duration);
     final warning = ((1350 - left) / 350).clamp(0.0, 1.0);
     final color = warning < .5
-        ? Color.lerp(InkColors.blue, InkColors.orange, warning * 2)
+        ? Color.lerp(inks.link, InkColors.orange, warning * 2)
         : Color.lerp(
             InkColors.orange,
             const Color(0xFFD82B21),
@@ -526,7 +534,10 @@ class _TimeBar extends CustomPainter {
           );
     canvas.drawRect(
       Offset.zero & size,
-      _paint..color = const Color(0xFFD8D1BD),
+      _paint
+        ..color = inks == EditionInks.day
+            ? const Color(0xFFD8D1BD)
+            : const Color(0xFF3B465F),
     );
     canvas.drawRect(
       Rect.fromLTWH(
@@ -544,5 +555,6 @@ class _TimeBar extends CustomPainter {
       clock != old.clock ||
       study != old.study ||
       duration != old.duration ||
-      reduced != old.reduced;
+      reduced != old.reduced ||
+      inks != old.inks;
 }

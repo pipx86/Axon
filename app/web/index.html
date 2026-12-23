@@ -5,6 +5,15 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#193ED3">
+  <script>
+    // Match the saved cover before Flutter or the web fonts have loaded.
+    try {
+      if (localStorage.getItem('axon.night') === 'true') {
+        document.documentElement.style.setProperty('--cover', '#182f70');
+        document.querySelector('meta[name=theme-color]').content = '#182f70';
+      }
+    } catch { /* Storage is optional. */ }
+  </script>
   <meta name="description" content="Три задания в день: внимание, память и логика. Проверь свою версию и узнай, что упустил.">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Axon">
@@ -14,7 +23,7 @@
   <link rel="manifest" href="manifest.json" crossorigin="use-credentials">
   <title>Axon — Журнал на каждый день</title>
   <style>
-    body { margin: 0; background: #193ed3; color: #fff6dd; }
+    body { margin: 0; background: var(--cover, #193ed3); color: #fff6dd; }
     /* One stationary texture above the canvas, not part of each Flutter frame. */
     body::after {
       content: ""; position: fixed; inset: 0; z-index: 1; pointer-events: none;
@@ -24,7 +33,7 @@
     @media (min-width: 500px) { body::after { width: clamp(340px, 52vh, 440px); } }
     #loading {
       position: fixed; inset: 0; z-index: 2; display: grid; place-items: center;
-      background: #193ed3; color: #fff6dd; touch-action: none;
+      background: var(--cover, #193ed3); color: #fff6dd; touch-action: none;
       box-shadow: inset 0 -7px #ff6236;
     }
     #eye { transform-origin: 77px 33px; }
