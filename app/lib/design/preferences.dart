@@ -1,47 +1,37 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-enum AnswerSound { silent, pencil, wood }
-
 // Reading preferences survive a journal reset.
-final class ReaderOptions<T> extends ValueNotifier<T> {
-  ReaderOptions._(super.value, this._read, this._write);
-  final Future<T> Function() _read;
-  final Future<void> Function(T) _write;
+final class ReaderOptions extends ValueNotifier<bool> {
+  ReaderOptions._(this._key) : super(false);
+  final String _key;
   static final _store = SharedPreferencesAsync();
-
-  static ReaderOptions<bool> _switch(String key) => ReaderOptions._(
-    false,
-    () async => await _store.getBool(key) ?? false,
-    (value) => _store.setBool(key, value),
-  );
-
-  static final night = _switch('axon.night');
-  static final pages = _switch('axon.pages');
-  static final answer = ReaderOptions._(AnswerSound.silent, () async {
-    final name = await _store.getString('axon.answerSound');
-    // Previously one opt-in covered all effects. Never opt into page turns.
-    if (name == null && await _store.getBool('axon.sound') == true) {
-      return AnswerSound.pencil;
-    }
-    return AnswerSound.values.where((v) => v.name == name).firstOrNull ??
-        AnswerSound.silent;
-  }, (value) => _store.setString('axon.answerSound', value.name));
+  static final night = ReaderOptions._('axon.night');
+  static final sound = ReaderOptions._('axon.journalSound');
 
   static Future<void> restore() async {
-    await Future.wait([night._load(), pages._load(), answer._load()]);
+    await Future.wait([night._load(), sound._load()]);
+  }
+
+  // Build 18 split the old switch. Don't turn a partial opt-in into both sounds.
+  static Future<bool> _previousSound() async {
+    final answer = await _store.getString('axon.answerSound');
+    final pages = await _store.getBool('axon.pages');
+    if (answer != null) return answer == 'pencil' && pages == true;
+    return pages != false && await _store.getBool('axon.sound') == true;
   }
 
   Future<void> _load() async {
     try {
-      value = await _read();
+      final saved = await _store.getBool(_key);
+      value = saved ?? (this == sound && await _previousSound());
     } on Exception {
-      // Storage unavailable: keep the local default.
+      value = false;
     }
   }
 
-  Future<void> save(T next) async {
+  Future<void> save(bool next) async {
     value = next;
-    await _write(next);
+    await _store.setBool(_key, next);
   }
 }

@@ -349,7 +349,7 @@ void main() {
       }
       await tester.pumpWidget(AxonApp(log: log, armor: ArmorController(disk)));
       expect(find.byType(Wordmark), findsOneWidget);
-      expect(find.text('Верных ответов за день: 3 из 9.'), findsOneWidget);
+      expect(find.text('Разбор'), findsOneWidget);
       for (final n in [0, 1, 2]) {
         final score = find.text('$n/3');
         await tester.ensureVisible(score);
@@ -475,6 +475,59 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Верно 1 из 3  ·  33%'), findsOneWidget);
       expect(log.completedThrough(today), hasLength(4));
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'The finished cover shows the earned stamp and note, not a future issue',
+    (tester) async {
+      phone(tester);
+      tester.view.physicalSize = const Size(320, 568);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.65;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      addTearDown(() => ReaderOptions.night.value = false);
+      final disk = _Local();
+      final log = JournalLog(disk);
+      final day = dayOf(DateTime.now());
+      for (var offset = -10; offset <= 1; offset++) {
+        if (offset == 0) continue;
+        for (final track in Track.values) {
+          log.record(day + offset, track, attempt);
+        }
+      }
+      log.record(day, Track.focus, attempt);
+      log.record(day, Track.memory, attempt);
+      await tester.pumpWidget(AxonApp(log: log, armor: ArmorController(disk)));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('МАРКА ДНЯ'), findsNothing);
+      const note =
+          'Чтобы восстановить порядок событий, найди признак, который менялся только в одну сторону.';
+      log.record(
+        day,
+        Track.logic,
+        const Attempt(
+          1,
+          ExerciseScore(correct: 1, total: 1, insight: note),
+          14,
+        ),
+      );
+      final mark = collectSheet(log.completedThrough(day), 1)[1];
+      for (final night in [false, true]) {
+        ReaderOptions.night.value = night;
+        await tester.pumpAndSettle();
+        expect(
+          find.text('МАРКА ДНЯ / ${mark.stamp.motif.title.toUpperCase()}'),
+          findsOneWidget,
+        );
+        expect(find.text(note), findsOneWidget);
+        expect(find.text('Личная заметка'), findsNothing);
+        await press(tester, find.text('Посмотреть итоги'));
+        expect(find.text('1/3'), findsOneWidget);
+        expect(find.text(mark.stamp.motif.title), findsOneWidget);
+        expect(find.text(note), findsOneWidget);
+        await press(tester, find.byTooltip('Назад'));
+      }
       await tester.pumpWidget(const SizedBox());
     },
   );

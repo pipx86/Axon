@@ -10,34 +10,25 @@ final class JournalSound {
   JournalSound._(this._file);
   final String _file;
   static final _pencil = JournalSound._('press.wav');
-  static final _wood = JournalSound._('wood.wav');
   static final _page = JournalSound._('leaf.wav');
 
-  static JournalSound? get _mark => switch (ReaderOptions.answer.value) {
-    AnswerSound.silent => null,
-    AnswerSound.pencil => _pencil,
-    AnswerSound.wood => _wood,
-  };
-
-  static void answer() => unawaited(_mark?._play());
-
-  static void turnPage() {
-    if (ReaderOptions.pages.value) unawaited(_page._play());
-  }
+  static void answer() => unawaited(_pencil._play());
+  static void turnPage() => unawaited(_page._play());
 
   SoundPlayer? _player;
   bool _starting = false;
 
   Future<void> _play() async {
-    if (_starting || _player?.playing == true) return;
+    if (!ReaderOptions.sound.value || _starting || _player?.playing == true) {
+      return;
+    }
     _starting = true;
     final player = _player ??= SoundPlayer(_file);
     try {
       await player.resume();
     } on Exception catch (error) {
       debugPrint('Звук Axon недоступен: $error');
-      if (this == _page) ReaderOptions.pages.value = false;
-      if (this == _mark) ReaderOptions.answer.value = AnswerSound.silent;
+      ReaderOptions.sound.value = false;
       _player = null;
       await player.dispose();
     } finally {

@@ -9,6 +9,7 @@ import '../design/paper.dart';
 import '../design/sound.dart';
 import '../design/wordmark.dart';
 import '../features/armor/armor.dart';
+import '../features/focus/stamp_art.dart';
 import '../training/exercise.dart';
 import '../training/journal_log.dart';
 import '../training/run.dart';
@@ -188,6 +189,9 @@ class _JournalHomeState extends State<JournalHome> with WidgetsBindingObserver {
     final log = widget.log;
     final today = log.edition(day);
     final count = today.attempts.length;
+    final mark = today.complete
+        ? latestKeepsake(log.completedThrough(day))
+        : null;
     final streak = log.streak(day);
     final firstCase = log.firstCase(day);
     final title = [
@@ -269,11 +273,22 @@ class _JournalHomeState extends State<JournalHome> with WidgetsBindingObserver {
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       children: [
-                                        Caption(greeting),
+                                        Caption(
+                                          mark == null
+                                              ? greeting
+                                              : 'Марка дня / ${mark.stamp.motif.title}',
+                                        ),
                                         SizedBox(height: compact ? 6 : 9),
                                         Headline(
-                                          title,
-                                          width * (compact ? .13 : .145),
+                                          large && today.complete
+                                              ? 'До завтра!'
+                                              : title,
+                                          width *
+                                              (large && today.complete
+                                                  ? .09
+                                                  : compact
+                                                  ? .13
+                                                  : .145),
                                         ),
                                       ],
                                     ),
@@ -286,20 +301,31 @@ class _JournalHomeState extends State<JournalHome> with WidgetsBindingObserver {
                           ),
                         ),
                         SizedBox(
-                          height: height,
-                          child: IssuePrints(progress: count),
+                          height: mark == null
+                              ? height
+                              : large
+                              ? width * .32
+                              : height * .86,
+                          child: IssuePrints(
+                            progress: count,
+                            earned: mark == null
+                                ? null
+                                : StampArt(mark.stamp, mark.slot + 1),
+                          ),
                         ),
                         Padding(
                           padding: EdgeInsets.symmetric(horizontal: inset),
-                          child: Text(switch (count) {
-                            0 => 'На листе подменили одну марку. Какую?',
-                            1 => 'Один взгляд на перрон. Что запомнишь?',
-                            2 when firstCase =>
-                              'Пробоин много. А где нужна броня?',
-                            2 => 'Три версии. Какая выдержит проверку?',
-                            _ =>
-                              'Верных ответов за день: ${today.correct} из ${today.total}.',
-                          }, style: const TextStyle(fontWeight: FontWeight.w700)),
+                          child: Text(
+                            switch (count) {
+                              0 => 'На листе подменили одну марку. Какую?',
+                              1 => 'Один взгляд на перрон. Что запомнишь?',
+                              2 when firstCase =>
+                                'Пробоин много. А где нужна броня?',
+                              2 => 'Три версии. Какая выдержит проверку?',
+                              _ => today.attempts.last.score.insight,
+                            },
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
                         ),
                         Padding(
                           padding: EdgeInsets.fromLTRB(

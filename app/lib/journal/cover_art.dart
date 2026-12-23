@@ -11,11 +11,12 @@ import '../features/focus/album.dart';
 import '../features/focus/stamp_art.dart';
 import 'format.dart';
 
-/// One print per section. The active sheet comes to the front, then the three
-/// spread out together. These are cover prints, never clues from the daily seed.
+/// Never expose a daily original until all three stages are complete.
 class IssuePrints extends StatefulWidget {
-  const IssuePrints({super.key, required this.progress});
+  const IssuePrints({super.key, required this.progress, this.earned})
+    : assert((progress == 3) == (earned != null));
   final int progress;
+  final StampArt? earned;
 
   @override
   State<IssuePrints> createState() => _IssuePrintsState();
@@ -55,23 +56,15 @@ class _IssuePrintsState extends State<IssuePrints>
   @override
   Widget build(BuildContext context) {
     final still = MediaQuery.disableAnimationsOf(context);
-    final finished = widget.progress == 3;
-    final center = finished ? 1 : widget.progress;
+    final earned = widget.earned;
     return ExcludeSemantics(
       child: LayoutBuilder(
         builder: (context, size) {
           final width = size.maxWidth;
           final unit = math.min(width / 390, size.maxHeight / 218);
           Widget stamp(int slot) {
-            final index = (center + slot) % 3;
-            final main = slot == 0 && !finished;
-            final side =
-                (main
-                    ? 196.0
-                    : finished
-                    ? 137.0
-                    : 133.0) *
-                unit;
+            final main = slot == 0;
+            final side = (main ? 196.0 : 133.0) * unit;
             return AnimatedBuilder(
               animation: _fan,
               builder: (_, art) {
@@ -84,7 +77,8 @@ class _IssuePrintsState extends State<IssuePrints>
                 return Transform.translate(
                   offset:
                       Offset(
-                        slot * ((finished ? 111 : 99) + f * 13) + _lean * 9 * f,
+                        (earned == null ? slot * (99 + f * 13) : -19.0) +
+                            _lean * 9 * f,
                         (slot == 0 ? -4 : 9 + slot * 6) +
                             f * (slot == 0 ? -6 : -14 - _lean * slot * 10),
                       ) *
@@ -94,7 +88,7 @@ class _IssuePrintsState extends State<IssuePrints>
               },
               child: RepaintBoundary(
                 child: CustomPaint(
-                  painter: _prints[index],
+                  painter: earned ?? _prints[(widget.progress + slot) % 3],
                   size: Size.square(side),
                 ),
               ),
@@ -141,13 +135,17 @@ class _IssuePrintsState extends State<IssuePrints>
                         child: CustomPaint(painter: PostBackdrop()),
                       ),
                     ),
-                    for (final slot in [-1, 1, 0]) stamp(slot),
-                    if (finished)
-                      Transform.rotate(
-                        angle: -.15,
-                        child: Transform.scale(
-                          scale: unit,
-                          child: const _Postmark(),
+                    if (earned == null) ...[stamp(-1), stamp(1)],
+                    stamp(0),
+                    if (earned != null)
+                      Transform.translate(
+                        offset: const Offset(81, 50) * unit,
+                        child: Transform.rotate(
+                          angle: .13,
+                          child: Transform.scale(
+                            scale: unit * .78,
+                            child: const _Postmark(),
+                          ),
                         ),
                       ),
                   ],

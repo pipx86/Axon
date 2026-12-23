@@ -34,8 +34,7 @@ def main():
     required = [
         'assets/FontManifest.json', 'assets/AssetManifest.bin.json', 'assets/NOTICES',
         'assets/assets/grain.png', 'assets/assets/stamps.webp', 'assets/assets/post.webp',
-        'assets/assets/sounds/press.wav', 'assets/assets/sounds/wood.wav',
-        'assets/assets/sounds/leaf.wav',
+        'assets/assets/sounds/press.wav', 'assets/assets/sounds/leaf.wav',
         'assets/assets/sounds/CC0.txt',
         'assets/assets/fonts/IBMPlexMono-OFL.txt', 'assets/assets/fonts/Onest-OFL.txt',
         'assets/assets/fonts/Oswald-OFL.txt',

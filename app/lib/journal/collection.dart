@@ -36,6 +36,9 @@ List<Keepsake> collectSheet(List<Edition> history, int sheet) {
   }, growable: false);
 }
 
+Keepsake latestKeepsake(List<Edition> history) =>
+    collectSheet(history, (history.length - 1) ~/ _capacity).last;
+
 class AlbumLink extends StatelessWidget {
   const AlbumLink({
     super.key,
@@ -251,8 +254,7 @@ class WeeklyPrint extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (history.isEmpty) return const _Letter(width: 94);
-    final sheet = (history.length - 1) ~/ _capacity;
-    final mark = collectSheet(history, sheet).last;
+    final mark = latestKeepsake(history);
     return Semantics(
       image: true,
       label: 'Последняя марка недели: ${mark.stamp.motif.title}',

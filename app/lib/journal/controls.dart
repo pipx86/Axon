@@ -3,8 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../design/journal.dart';
 import '../design/palette.dart';
 import '../design/preferences.dart';
-import '../design/sound.dart';
-import 'components.dart';
 
 class JournalControls extends StatelessWidget {
   const JournalControls({super.key});
@@ -35,7 +33,7 @@ class _Controls extends StatefulWidget {
 class _ControlsState extends State<_Controls> {
   bool _temporary = false;
 
-  Future<void> _change<T>(ReaderOptions<T> option, T value) async {
+  Future<void> _change(ReaderOptions option, bool value) async {
     if (option.value == value) return;
     try {
       await option.save(value);
@@ -76,8 +74,8 @@ class _ControlsState extends State<_Controls> {
           padding: const EdgeInsets.fromLTRB(20, 10, 20, 18),
           child: ListenableBuilder(
             listenable: Listenable.merge([
-              ReaderOptions.answer,
-              ReaderOptions.pages,
+              ReaderOptions.night,
+              ReaderOptions.sound,
             ]),
             builder: (context, _) => Column(
               mainAxisSize: MainAxisSize.min,
@@ -102,34 +100,12 @@ class _ControlsState extends State<_Controls> {
                   (v) => _change(ReaderOptions.night, v),
                 ),
                 Divider(color: inks.line),
-                const SizedBox(height: 10),
-                const Caption('При выборе ответа'),
-                const SizedBox(height: 10),
-                JournalChoices(
-                  labels: const ['Тишина', 'Карандаш', 'Дерево'],
-                  selected: ReaderOptions.answer.value.index,
-                  onSelect: (index) {
-                    _change(ReaderOptions.answer, AnswerSound.values[index]);
-                    // Preview even on reselect, within the original WebKit tap.
-                    JournalSound.answer();
-                  },
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Нажми на вариант, чтобы послушать.',
-                  style: TextStyle(fontSize: 13),
-                ),
-                const SizedBox(height: 10),
-                Divider(color: inks.line),
                 row(
-                  Icons.menu_book_outlined,
-                  'Шелест страниц',
-                  'В начале занятия, между этапами и при смене листа в альбоме',
-                  ReaderOptions.pages.value,
-                  (value) {
-                    _change(ReaderOptions.pages, value);
-                    if (value) JournalSound.turnPage();
-                  },
+                  Icons.volume_down_outlined,
+                  'Звук журнала',
+                  'Карандаш и шелест страниц',
+                  ReaderOptions.sound.value,
+                  (value) => _change(ReaderOptions.sound, value),
                 ),
                 if (_temporary)
                   const Text(
