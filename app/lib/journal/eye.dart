@@ -169,7 +169,7 @@ class _ExtraState extends State<_Extra> with TickerProviderStateMixin {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Text(
-                            still ? 'Коснись глаза — зрачок изменится.' : 'Веди пальцем или мышью по экрану. А теперь коснись глаза.',
+                            still ? 'Коснись глаза — зрачок изменится.' : 'Веди пальцем по экрану. А теперь коснись глаза.',
                           ),
                           const SizedBox(height: 14),
                           if (still)
