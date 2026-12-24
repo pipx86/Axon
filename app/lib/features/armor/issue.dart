@@ -9,6 +9,8 @@ import 'armor.dart';
 import 'artwork.dart';
 
 class ArmorIssue extends StatelessWidget {
+  static const takeaway =
+      'Когда видишь только успешные примеры, спроси: кто не попал в выборку?';
   const ArmorIssue({super.key, required this.controller, this.session});
 
   final ArmorController controller;
@@ -62,7 +64,7 @@ class _Page extends StatelessWidget {
       ExerciseScore(
         correct: correct ? 1 : 0,
         total: 1,
-        insight: 'Когда видишь только успешные примеры, спроси: кто не попал в выборку?',
+        insight: ArmorIssue.takeaway,
       ),
     );
   }
@@ -101,7 +103,10 @@ class _Page extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (cover) ...[
-                    Masthead.cover(width: width, daily: session != null),
+                    Masthead.cover(
+                      width: width,
+                      daily: session?.daily ?? false,
+                    ),
                     SizedBox(height: gap),
                     Wrap(
                       alignment: WrapAlignment.spaceBetween,
@@ -234,7 +239,7 @@ class _Page extends StatelessWidget {
                       ),
                       SizedBox(height: gap),
                       const Text(
-                        'Когда видишь только успешные примеры, спроси: кто не попал в выборку?',
+                        ArmorIssue.takeaway,
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w700,

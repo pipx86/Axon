@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
+import { budgetSchema, reserve } from './opponent.mjs';
 
 const lifetime = 30 * 24 * 60 * 60 * 1000;
 const encoder = new TextEncoder();
@@ -17,6 +18,7 @@ export class Visits extends DurableObject {
         id INTEGER PRIMARY KEY AUTOINCREMENT, digest BLOB NOT NULL UNIQUE,
         expires INTEGER NOT NULL
       );
+      ${budgetSchema}
       CREATE TABLE IF NOT EXISTS visits (
         guest INTEGER NOT NULL REFERENCES guests(id) ON DELETE CASCADE,
         session TEXT NOT NULL, started INTEGER NOT NULL, ms INTEGER NOT NULL,
@@ -77,6 +79,10 @@ export class Visits extends DurableObject {
         grantId, mode === 'analytics' || mode === 'timed' ? Date.now() : null);
     });
     return { expires: guest.expires, grantId };
+  }
+
+  allowDebate(id) {
+    return this.ctx.storage.transactionSync(() => reserve(this.sql, id, Date.now()));
   }
 
   record(digest, id, session, ms, mode, grantId, snapshot) {

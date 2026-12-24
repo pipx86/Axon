@@ -58,6 +58,7 @@ class _WitnessState<D extends SceneDetail, S extends MemoryScene<D>>
 
   ScenePainter _paint(D? detail) => widget.paint(_scene, detail: detail);
 
+  late final _questions = widget.session.itemsFor(_scene.questions);
   final _answers = <String>[];
   bool _studying = true;
   bool _finished = false;
@@ -67,16 +68,19 @@ class _WitnessState<D extends SceneDetail, S extends MemoryScene<D>>
   ExerciseScore _summarize() {
     var correct = 0;
     D? missed;
-    for (final (index, question) in _scene.questions.indexed) {
+    var missedMask = 0;
+    for (final (index, question) in _questions.indexed) {
       if (_answers[index] == _scene.answer(question.detail)) {
         correct++;
       } else {
         missed ??= question.detail;
+        if (widget.session.daily) missedMask |= 1 << index;
       }
     }
     return ExerciseScore(
       correct: correct,
       total: _answers.length,
+      missedMask: missedMask,
       insight: missed?.tip ?? 'Все ответы совпали с кадром. А какие детали запомнились без вопросов?',
     );
   }
@@ -98,7 +102,7 @@ class _WitnessState<D extends SceneDetail, S extends MemoryScene<D>>
 
   @override
   Widget build(BuildContext context) {
-    final total = _scene.questions.length;
+    final total = _questions.length;
     final index = _answers.length;
     if (_studying) {
       return ExerciseSheet(
@@ -112,14 +116,17 @@ class _WitnessState<D extends SceneDetail, S extends MemoryScene<D>>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(switch (widget.session.level) {
-              1 =>
-                'Рассмотри ${widget.place.label.toLowerCase()}. Затем закрой кадр и ответь по памяти на три вопроса.',
-              2 =>
-                'Рассмотри ${widget.place.label.toLowerCase()} и закрой кадр. Впереди пять вопросов. Один из них — сразу о двух деталях.',
-              _ =>
-                'Рассмотри ${widget.place.label.toLowerCase()} и закрой кадр. Впереди семь вопросов. Запоминай, какие детали были вместе.',
-            }),
+            if (widget.session.reviewMask != null)
+              Text('Рассмотри перрон ещё раз и закрой кадр. Вопросов: $total.')
+            else
+              Text(switch (widget.session.level) {
+                1 =>
+                  'Рассмотри ${widget.place.label.toLowerCase()}. Затем закрой кадр и ответь по памяти на три вопроса.',
+                2 =>
+                  'Рассмотри ${widget.place.label.toLowerCase()} и закрой кадр. Впереди пять вопросов. Один из них — сразу о двух деталях.',
+                _ =>
+                  'Рассмотри ${widget.place.label.toLowerCase()} и закрой кадр. Впереди семь вопросов. Запоминай, какие детали были вместе.',
+              }),
             const SizedBox(height: 16),
             _poster(),
             const SizedBox(height: 12),
@@ -142,7 +149,7 @@ class _WitnessState<D extends SceneDetail, S extends MemoryScene<D>>
             const SizedBox(height: 12),
             _poster(),
             const SizedBox(height: 16),
-            for (final (i, question) in _scene.questions.indexed)
+            for (final (i, question) in _questions.indexed)
               _Evidence(
                 detail: question.detail,
                 painter: _paint(question.detail),
@@ -159,7 +166,7 @@ class _WitnessState<D extends SceneDetail, S extends MemoryScene<D>>
         ),
       );
     }
-    final question = _scene.questions[index];
+    final question = _questions[index];
     return ExerciseSheet(
       session: widget.session,
       title: question.detail.prompt,

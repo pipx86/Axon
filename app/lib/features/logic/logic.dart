@@ -21,6 +21,14 @@ _Investigation _caseFor(int level, int seed) =>
 String investigationTitle(int level, int seed) =>
     _caseFor(level, seed).question;
 
+// Old logs did not store the story ID. Never substitute a future story.
+int? reviewedCase(int level, String insight) {
+  final index = _levels[level - 1].indexWhere(
+    (story) => story.takeaway == insight,
+  );
+  return index < 0 ? null : index;
+}
+
 const _letters = ['А', 'Б', 'В'];
 
 class LogicExercise extends StatefulWidget {
@@ -188,7 +196,7 @@ class _LogicExerciseState extends State<LogicExercise> {
           ),
           for (var i = 0; i < options.length; i++) ...[
             if (i != 0) const SizedBox(height: 6),
-            _Option(
+            AnswerOption(
               index: i,
               label: options[i].label,
               selected: _choice == i,
@@ -199,66 +207,6 @@ class _LogicExerciseState extends State<LogicExercise> {
       ),
     );
   }
-}
-
-class _Option extends StatelessWidget {
-  const _Option({
-    required this.index,
-    required this.label,
-    required this.selected,
-    required this.onPressed,
-  });
-
-  final int index;
-  final String label;
-  final bool selected;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    selected: selected,
-    inMutuallyExclusiveGroup: true,
-    child: OutlinedButton(
-      onPressed: onPressed,
-      style: OutlinedButton.styleFrom(
-        foregroundColor: selected ? context.inks.paper : context.inks.text,
-        backgroundColor: selected ? context.inks.text : Colors.transparent,
-        textStyle: const TextStyle(
-          fontFamily: 'Onest',
-          fontWeight: FontWeight.w700,
-          fontSize: 16,
-          letterSpacing: -.3,
-          height: 1.2,
-        ),
-        minimumSize: const Size.fromHeight(48),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-        side: BorderSide(color: context.inks.text, width: 1.5),
-        animationDuration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : const Duration(milliseconds: 160),
-      ),
-      child: Row(
-        children: [
-          Text(
-            _letters[index],
-            style: TextStyle(
-              fontFamily: 'IBM Plex Mono',
-              color: selected ? context.inks.paper : context.inks.link,
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(child: Text(label)),
-          SizedBox(
-            width: 25,
-            child: selected
-                ? Icon(Icons.check, size: 19, color: context.inks.paper)
-                : null,
-          ),
-        ],
-      ),
-    ),
-  );
 }
 
 class _Evidence extends StatelessWidget {

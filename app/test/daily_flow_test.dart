@@ -22,12 +22,20 @@ import 'package:material_ui/material_ui.dart';
 
 class _Local implements JournalStore, ProgressStore {
   String? saved;
+  String? misses;
+
+  @override
+  Future<String?> readMisses() async => misses;
+
+  @override
+  Future<void> writeMisses(String data) async => misses = data;
   bool offline = false;
   bool completed = false;
 
   @override
   Future<void> eraseLog() async {
     saved = null;
+    misses = null;
     completed = false;
   }
 
@@ -76,6 +84,78 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
   }
+
+  testWidgets(
+    'Only missed items return after reload; review cannot overwrite the day or archive',
+    (tester) async {
+      phone(tester);
+      final disk = _Local();
+      final original = JournalLog(disk);
+      const day = 20000;
+      for (final track in Track.values) {
+        final logic = track == Track.logic;
+        original.record(
+          day,
+          track,
+          Attempt(
+            track == Track.focus ? 3 : 1,
+            ExerciseScore(
+              correct: logic ? 0 : 2,
+              total: logic ? 1 : 3,
+              missedMask: logic ? 0 : 2,
+              insight: logic
+                  ? 'Когда видишь только успешные примеры, спроси: кто не попал в выборку?'
+                  : 'Вывод',
+            ),
+            10,
+          ),
+        );
+      }
+      await original.saved;
+      final snapshot = (disk.saved, disk.misses);
+      final log = JournalLog(disk);
+      await log.restore();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ResultsPage(log: log, day: day),
+        ),
+      );
+      Future<void> click(String text) => press(tester, find.text(text));
+      await click('Работа над ошибками');
+      await click('Повторить: внимание');
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+      final round = generateTimedAlbum(day)[1];
+      await press(
+        tester,
+        find.bySemanticsLabel(
+          'Марка ${round.target + 1}. ${round.replacement.description}',
+        ),
+      );
+      await click('К работе над ошибками');
+      expect(find.text('На повторе: 1/1'), findsOneWidget);
+      await click('Повторить: память');
+      await click('Закрыть кадр');
+      final station = StationScene(seed: day, level: 1);
+      final detail = station.questions[1].detail;
+      await click(station.answer(detail));
+      await click('Сверить с кадром');
+      await click('К работе над ошибками');
+      await click('Повторить: логика');
+      await click('Начать расследование');
+      await click('В. Моторы');
+      await click('Проверить версию');
+      await click('К работе над ошибками');
+      expect(find.text('На повторе: 1/1'), findsNWidgets(3));
+      await log.saved;
+      expect((disk.saved, disk.misses), snapshot);
+      expect(disk.completed, isFalse);
+      expect(log.edition(day).correct, 4);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await log.clear();
+      expect(disk.misses, isNull);
+    },
+  );
 
   testWidgets(
     'A reload between exercises keeps earlier results and scores only the initial hypothesis',

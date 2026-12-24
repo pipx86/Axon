@@ -12,6 +12,7 @@ import 'collection.dart';
 import 'components.dart';
 import 'format.dart';
 import 'navigation.dart';
+import 'review.dart';
 
 class ResultsPage extends StatelessWidget {
   const ResultsPage({
@@ -59,6 +60,21 @@ class ResultsPage extends StatelessWidget {
               _Score(edition.correct, edition.total, edition.seconds),
               const SizedBox(height: 14),
               _Stages(edition, log.streak(day)),
+              if (edition.correct < edition.total)
+                TextButton.icon(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => ReviewPage(log: log, edition: edition),
+                    ),
+                  ),
+                  style: TextButton.styleFrom(
+                    foregroundColor: context.inks.text,
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Работа над ошибками'),
+                ),
               const SizedBox(height: 14),
               IssueAction('В журнал', () => returnToJournal(context)),
             ],

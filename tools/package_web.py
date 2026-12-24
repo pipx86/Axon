@@ -34,6 +34,7 @@ def main():
     required = [
         'assets/FontManifest.json', 'assets/AssetManifest.bin.json', 'assets/NOTICES',
         'assets/assets/grain.png', 'assets/assets/stamps.webp', 'assets/assets/post.webp',
+        'assets/assets/debates.json',
         'assets/assets/sounds/press.wav', 'assets/assets/sounds/leaf.wav',
         'assets/assets/sounds/CC0.txt',
         'assets/assets/fonts/IBMPlexMono-OFL.txt', 'assets/assets/fonts/Onest-OFL.txt',
@@ -70,7 +71,7 @@ def main():
     with ZipFile(target, 'w', compression=ZIP_DEFLATED) as bundle:
         if pilot:
             for name in ('access.mjs', 'wrangler.jsonc', 'check.mjs', 'visits.mjs',
-                         'entries.mjs', 'stats.mjs', 'report.js', 'panels.js', 'pages.css',
+                         'entries.mjs', 'opponent.mjs', 'stats.mjs', 'report.js', 'panels.js', 'pages.css',
                          'owner.html', 'join.html'):
                 bundle.write(ROOT / 'tools' / 'pilot' / name, name)
             bundle.write(ROOT / 'tools' / 'pilot' / 'meter.js', 'web/meter.js')

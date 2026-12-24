@@ -8,6 +8,13 @@ import 'package:flutter_test/flutter_test.dart';
 
 class _Disk implements JournalStore {
   String? contents;
+  String? misses;
+
+  @override
+  Future<String?> readMisses() async => misses;
+
+  @override
+  Future<void> writeMisses(String data) async => misses = data;
   Completer<void>? blocked;
   bool offline = false;
 
@@ -24,6 +31,7 @@ class _Disk implements JournalStore {
   @override
   Future<void> eraseLog() async {
     contents = null;
+    misses = null;
   }
 }
 
@@ -34,6 +42,24 @@ Attempt _result(int level, int correct, {int total = 5}) => Attempt(
 );
 
 void main() {
+  test('Missing or damaged question index falls back to the full exercise without locking history', () async {
+    for (final raw in [
+      null,
+      '{',
+      '{"100:focus:1:1":8}',
+      '{"100:focus:1:1":3}',
+    ]) {
+      final disk = _Disk()
+        ..contents = '{"100":[[1,2,3,7,"Вывод",1]]}'
+        ..misses = raw;
+      final log = JournalLog(disk);
+      await log.restore();
+      expect(log.readFailed, isFalse);
+      expect(log.edition(100).correct, 2);
+      expect(log.reviewMask(100, Track.focus), 0);
+    }
+  });
+
   test(
     'Duplicate callbacks and skipped steps do not change a saved first score',
     () async {

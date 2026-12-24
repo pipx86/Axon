@@ -14,6 +14,7 @@ const auth = { authorization: login(invitation) };
 const key = 'if-none-match';
 const files = [
   '/', '/manifest.json', '/flutter_bootstrap.js', '/flutter_service_worker.js',
+  '/assets/assets/debates.json',
   '/main.dart.js', '/canvaskit/canvaskit.wasm', '/canvaskit/chromium/canvaskit.wasm',
   '/assets/assets/stamps.webp', '/assets/assets/post.webp', '/assets/assets/sounds/leaf.wav',
 ];
@@ -102,6 +103,7 @@ await localPilot(invitation, async request => {
   await request('/', 401, {}, 'HEAD');
   await request('/', 200, auth, 'HEAD');
   await request('/', 405, auth, 'POST');
+  await request('/opponent', 405, auth, 'POST');
   await request('/missing-file.js', 404, auth);
   console.log(`Проверены вход, повторная загрузка и смена версии: ${files.length} ресурсов.`);
 });
@@ -135,6 +137,16 @@ await localPilot(invitation, async (asset, api) => {
   assert.notEqual(ticket.code, second.code);
   await join(password(), 'timed', 403);
   const quiet = await join(ticket.code, 'private');
+  const debate = (user, status, extra = {}) => api('/opponent', status, {
+    ...user, 'content-type': 'application/json',
+  }, JSON.stringify({topic: 0, side: 0, reason: 0, consent: true, ...extra}));
+  await debate({}, 403);
+  await debate(auth, 403);
+  await debate({...quiet, origin: 'https://other.invalid'}, 403);
+  await debate(quiet, 400, {consent: false});
+  await debate(quiet, 400, {topic: 99});
+  await debate(quiet, 400, {prompt: 'extra'});
+  await debate(quiet, 503);
   await asset('/', 200, quiet);
   if (existsSync('web/focus')) await asset('/focus/', 200, quiet);
   await api('/read', 303, quiet, undefined, 'GET');
@@ -204,6 +216,7 @@ await localPilot(invitation, async (asset, api) => {
   await tick(timed, 0, 403);
   await upload(fresh, 2, stats, 403);
   await join(ticket.code, 'private', 403);
+  await debate(fresh, 403);
   await asset('/main.dart.js', 401, { ...timed, [key]: tags.get('/main.dart.js') });
   const legacy = {cookie:`__Host-axon=timed.${(await action('issue')).ticket.code}`};
   const oldPage = await api('/read', 200, legacy, undefined, 'GET');

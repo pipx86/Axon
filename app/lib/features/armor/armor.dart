@@ -40,10 +40,15 @@ class ArmorState {
 }
 
 class ArmorController extends ValueNotifier<ArmorState> {
-  ArmorController(this._store)
-    : super(const ArmorState(IssueStep.cover, null, Progress.fresh));
+  ArmorController(ProgressStore store)
+    : _store = store,
+      super(const ArmorState(IssueStep.cover, null, Progress.fresh));
 
-  final ProgressStore _store;
+  ArmorController.review()
+    : _store = null,
+      super(const ArmorState(IssueStep.cover, null, Progress.fresh));
+
+  final ProgressStore? _store;
   Zone? _firstAnswer;
 
   bool get firstAnswerCorrect => _firstAnswer == Zone.motors;
@@ -59,7 +64,7 @@ class ArmorController extends ValueNotifier<ArmorState> {
 
   Future<void> restore() async {
     try {
-      if (await _store.hasCompleted()) _progress(Progress.completed);
+      if (await _store?.hasCompleted() ?? false) _progress(Progress.completed);
     } on Exception {
       _progress(Progress.readFailed);
     }
@@ -98,7 +103,10 @@ class ArmorController extends ValueNotifier<ArmorState> {
     if (value.step != IssueStep.reveal) return;
     _firstAnswer = null;
     final progress = value.progress;
-    final save = progress != Progress.completed && progress != Progress.saving;
+    final save =
+        _store != null &&
+        progress != Progress.completed &&
+        progress != Progress.saving;
     value = ArmorState(
       IssueStep.cover,
       null,

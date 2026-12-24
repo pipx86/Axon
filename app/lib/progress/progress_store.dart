@@ -10,6 +10,7 @@ abstract interface class ProgressStore {
 final class LocalProgressStore implements ProgressStore, JournalStore {
   static const _key = 'issue.armor.v1.completed';
   static const _journal = 'axon.journal.v1';
+  static const _misses = 'axon.missed.v1';
   final _preferences = SharedPreferencesAsync();
 
   @override
@@ -26,5 +27,13 @@ final class LocalProgressStore implements ProgressStore, JournalStore {
   Future<void> writeLog(String data) => _preferences.setString(_journal, data);
 
   @override
-  Future<void> eraseLog() => _preferences.clear(allowList: {_key, _journal});
+  Future<String?> readMisses() => _preferences.getString(_misses);
+
+  @override
+  Future<void> writeMisses(String data) =>
+      _preferences.setString(_misses, data);
+
+  @override
+  Future<void> eraseLog() =>
+      _preferences.clear(allowList: {_key, _journal, _misses});
 }

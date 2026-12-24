@@ -6,6 +6,8 @@ import { validSnapshot } from './stats.mjs';
 import report from './report.js';
 import panels from './panels.js';
 import version from './web/version.json';
+import topics from './web/assets/assets/debates.json';
+import { opponent } from './opponent.mjs';
 
 const dashboard = owner.replace('/*REPORT*/', () => report).replace('/*PANELS*/', () => panels);
 
@@ -126,6 +128,11 @@ export async function entry(request, env, url, headers) {
   if (request.headers.get('Origin') !== url.origin) return new Response(null, { status: 403, headers });
   if (path === '/join') return enter(request, env, headers);
   if (path === '/visit') return measure(request, env, headers);
+  if (path === '/opponent') {
+    const guest = await personal(request, env);
+    if (!guest) return new Response(null, {status: 403, headers});
+    return opponent(request, headers, topics, env, () => book(env).allowDebate(guest.id));
+  }
   return ownerAction(request, env, path, headers);
 }
 

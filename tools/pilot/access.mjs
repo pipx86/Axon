@@ -15,7 +15,7 @@ export default {
       return new Response(null, { status: 403, headers });
     }
     const enabled = env.PILOT_OWNER?.length >= 32 && env.PILOT_OWNER !== env.PILOT_PASSWORD;
-    if (enabled && /^\/(?:owner(?:\/.*)?|join|visit)$/.test(url.pathname)) {
+    if (enabled && /^\/(?:owner(?:\/.*)?|join|visit|opponent)$/.test(url.pathname)) {
       return entry(request, env, url, headers);
     }
     if (enabled && url.pathname === '/read' && request.method === 'GET') {

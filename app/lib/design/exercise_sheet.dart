@@ -5,6 +5,67 @@ import 'journal.dart';
 import 'palette.dart';
 import 'paper.dart';
 
+class AnswerOption extends StatelessWidget {
+  const AnswerOption({
+    super.key,
+    required this.index,
+    required this.label,
+    required this.selected,
+    required this.onPressed,
+  });
+
+  final int index;
+  final String label;
+  final bool selected;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    selected: selected,
+    inMutuallyExclusiveGroup: true,
+    child: OutlinedButton(
+      onPressed: onPressed,
+      style: OutlinedButton.styleFrom(
+        foregroundColor: selected ? context.inks.paper : context.inks.text,
+        backgroundColor: selected ? context.inks.text : Colors.transparent,
+        textStyle: const TextStyle(
+          fontFamily: 'Onest',
+          fontWeight: FontWeight.w700,
+          fontSize: 16,
+          letterSpacing: -.3,
+          height: 1.2,
+        ),
+        minimumSize: const Size.fromHeight(48),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+        side: BorderSide(color: context.inks.text, width: 1.5),
+        animationDuration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 160),
+      ),
+      child: Row(
+        children: [
+          Text(
+            'АБВГ'[index],
+            style: TextStyle(
+              fontFamily: 'IBM Plex Mono',
+              color: selected ? context.inks.paper : context.inks.link,
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(child: Text(label)),
+          SizedBox(
+            width: 25,
+            child: selected
+                ? Icon(Icons.check, size: 19, color: context.inks.paper)
+                : null,
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 class ExerciseSheet extends StatelessWidget {
   const ExerciseSheet({
     super.key,

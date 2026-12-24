@@ -1,7 +1,7 @@
 name: axon
 description: "Axon — ежедневный интерактивный журнал для внимания, памяти и мышления."
 publish_to: 'none'
-version: 1.3.0-dev.8+22
+version: 1.3.0-dev.9+23
 
 environment:
   sdk: ^3.14.3
@@ -24,6 +24,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/grain.png
+    - assets/debates.json
     - path: assets/stamps.webp
       platforms: [web]
     - path: assets/post.webp

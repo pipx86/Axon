@@ -10,6 +10,8 @@ import '../features/armor/issue.dart';
 import '../features/focus/focus.dart';
 import '../features/logic/logic.dart';
 import '../features/memory/scene.dart';
+import '../features/thinking/fact_check.dart';
+import '../features/thinking/opponent.dart';
 import '../training/exercise.dart';
 import '../training/journal_log.dart';
 import '../training/run.dart';
@@ -88,6 +90,30 @@ class _PracticePageState extends State<PracticePage> {
     _acceptedPreviews = true;
     return true;
   }
+
+  Widget _feature(String title, Widget page) => TextButton(
+    style: TextButton.styleFrom(
+      foregroundColor: context.inks.link,
+      minimumSize: const Size.fromHeight(56),
+      padding: EdgeInsets.zero,
+    ),
+    onPressed: () => _open(page),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(
+            title,
+            style: const TextStyle(
+              fontFamily: 'Onest',
+              fontWeight: FontWeight.w700,
+              fontSize: 19,
+            ),
+          ),
+        ),
+        const Icon(Icons.arrow_forward),
+      ],
+    ),
+  );
 
   void _open(Widget child) {
     JournalSound.turnPage();
@@ -219,6 +245,10 @@ class _PracticePageState extends State<PracticePage> {
         );
       }),
       const SizedBox(height: 26),
+      Divider(color: context.inks.text, thickness: 1.5),
+      const Caption('Спецвыпуск  /  Мышление'),
+      _feature('Поймай ошибку ИИ', const FactCheck()),
+      _feature('ИИ-оппонент', Opponent()),
       Divider(color: context.inks.text, thickness: 1.5),
       const Caption('Архив  /  Логика  /  № 01'),
       TextButton.icon(

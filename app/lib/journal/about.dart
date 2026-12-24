@@ -10,7 +10,7 @@ import '../training/pilot.dart';
 import 'components.dart';
 import 'format.dart';
 
-const _version = '1.3.0-dev.8 (22)';
+const _version = '1.3.0-dev.9 (23)';
 
 class AboutAxon extends StatelessWidget {
   const AboutAxon({super.key, required this.log, required this.armor});
@@ -81,7 +81,11 @@ class AboutAxon extends StatelessWidget {
         const Caption('Твои данные'),
         const SizedBox(height: 12),
         const Text(
-          'История, уровни, результаты, выводы и архивная отметка хранятся на устройстве. После очистки данных или смены браузера они могут исчезнуть. Облачной синхронизации нет.',
+          'История, уровни, результаты, номера ошибок, выводы и архивная отметка хранятся на устройстве. После очистки данных или смены браузера они могут исчезнуть. Облачной синхронизации нет.',
+        ),
+        const SizedBox(height: 12),
+        const Text(
+          'Вопросы редакции работают без модели. Только по кнопке «Отправить довод ИИ» текст темы, позиции и довода передаётся модели через A-Hub. Код и история не передаются. Сервер Axon ограничивает число запросов по приглашению отдельно от статистики.',
         ),
         const SizedBox(height: 12),
         if (Pilot.changeChoice case final change?) ...[

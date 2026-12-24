@@ -22,12 +22,13 @@ class TimedFocus extends StatefulWidget {
 
 class _TimedFocusState extends State<TimedFocus> {
   late FocusPace _pace = FocusPace.values[(widget.session?.level ?? 1) - 1];
-  late List<AlbumRound>? _album = widget.session == null
-      ? null
-      : generateTimedAlbum(widget.session!.seed);
+  late List<AlbumRound>? _album = widget.session?.itemsFor(
+    generateTimedAlbum(widget.session!.seed),
+  );
   bool _finished = false;
   int _index = 0;
   int _score = 0;
+  int _missedMask = 0;
   int? _choice;
 
   void _preview(FocusPace pace) {
@@ -43,7 +44,7 @@ class _TimedFocusState extends State<TimedFocus> {
   void _answer(int index) {
     if (_choice != null || _album == null) return;
     JournalSound.answer();
-    if (widget.session case final session?) {
+    if (widget.session case final session? when session.reviewMask == null) {
       final round = _album![_index];
       final original = round.original[round.target];
       Pilot.stamp(
@@ -55,7 +56,11 @@ class _TimedFocusState extends State<TimedFocus> {
     }
     setState(() {
       _choice = index;
-      if (index == _album![_index].target) _score++;
+      if (index == _album![_index].target) {
+        _score++;
+      } else if (widget.session?.daily == true) {
+        _missedMask |= 1 << _index;
+      }
     });
   }
 
@@ -79,6 +84,7 @@ class _TimedFocusState extends State<TimedFocus> {
       ExerciseScore(
         correct: _score,
         total: album.length,
+        missedMask: _missedMask,
         insight: _score == album.length
             ? 'Все подмены найдены с первого раза.'
             : 'Запоминай марки по рядам: сначала силуэт, потом число и форму деталей.',
@@ -94,7 +100,7 @@ class _TimedFocusState extends State<TimedFocus> {
     final round = album[_index];
     final last = _index == album.length - 1;
     return FocusPage(
-      heading: '0${_index + 1} / 03',
+      heading: '0${_index + 1} / 0${album.length}',
       onExit: session?.onExit ?? () => setState(() => _album = null),
       exitLabel: session == null ? 'На обложку' : 'Выйти из задания',
       action: _choice == null
@@ -112,7 +118,7 @@ class _TimedFocusState extends State<TimedFocus> {
           : _Comparison(
               round: round,
               choice: _choice!,
-              score: last ? _score : null,
+              score: last ? (correct: _score, total: album.length) : null,
             ),
     );
   }
@@ -127,7 +133,7 @@ class _Comparison extends StatefulWidget {
 
   final AlbumRound round;
   final int choice;
-  final int? score;
+  final ({int correct, int total})? score;
 
   @override
   State<_Comparison> createState() => _ComparisonState();
@@ -249,7 +255,9 @@ class _ComparisonState extends State<_Comparison> {
               ),
               if (widget.score != null) ...[
                 Divider(height: 20, thickness: 1.5, color: context.inks.text),
-                Caption('С первого раза: ${widget.score} из 3'),
+                Caption(
+                  'С первого раза: ${widget.score!.correct} из ${widget.score!.total}',
+                ),
               ],
             ],
           ),

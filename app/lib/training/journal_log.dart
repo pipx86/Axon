@@ -16,6 +16,8 @@ DateTime dateOf(int day) => DateTime.utc(1970).add(Duration(days: day));
 abstract interface class JournalStore {
   Future<String?> readLog();
   Future<void> writeLog(String data);
+  Future<String?> readMisses();
+  Future<void> writeMisses(String data);
   Future<void> eraseLog();
 }
 
@@ -96,6 +98,27 @@ class JournalLog extends ChangeNotifier {
 
   final JournalStore _store;
   final _days = <int, Edition>{};
+  // Keep the five/six-field history readable by earlier builds.
+  final _misses = <String, int>{};
+
+  String _key(int day, Track track, Attempt attempt) =>
+      '$day:${track.name}:${attempt.level}:${attempt.rules}';
+
+  int reviewMask(int day, Track track) {
+    final attempt = edition(day).attempts[track.index];
+    if (attempt.rules != Attempt.currentRules || track == Track.logic) return 0;
+    final total = track == Track.focus ? 3 : 2 * attempt.level + 1;
+    final mask = _misses[_key(day, track, attempt)] ?? 0;
+    if (attempt.score.total != total || mask <= 0 || mask >= 1 << total) {
+      return 0;
+    }
+    var missed = 0;
+    for (var n = mask; n != 0; n >>= 1) {
+      missed += n & 1;
+    }
+    return missed == total - attempt.score.correct ? mask : 0;
+  }
+
   Future<void> _writes = Future.value();
   bool _readFailed = false;
   bool _writeFailed = false;
@@ -209,6 +232,19 @@ class JournalLog extends ChangeNotifier {
     } on Exception {
       // Never replace an unreadable history with an empty one.
       _readFailed = true;
+      return;
+    }
+    try {
+      final raw = await _store.readMisses();
+      if (raw == null) return;
+      if (jsonDecode(raw) case Map<String, dynamic> entries) {
+        for (final entry in entries.entries) {
+          if (entry.value case int mask) _misses[entry.key] = mask;
+        }
+      }
+    } on Exception {
+      // A damaged optional index must not lock or invalidate day history.
+      _misses.clear();
     }
   }
 
@@ -221,13 +257,15 @@ class JournalLog extends ChangeNotifier {
       day,
       List.unmodifiable([...current.attempts, attempt]),
     );
-    if (!_readFailed) _save();
+    final mask = attempt.score.missedMask;
+    if (mask != 0) _misses[_key(day, track, attempt)] = mask;
+    if (!_readFailed) _save(includeMisses: mask != 0);
     notifyListeners();
   }
 
   Future<void> get saved => _writes;
 
-  Future<void> _save() {
+  Future<void> _save({required bool includeMisses}) {
     final snapshot = jsonEncode({
       for (final item in _days.values)
         '${item.day}': item.attempts.map((a) => a.encode()).toList(),
@@ -237,6 +275,9 @@ class JournalLog extends ChangeNotifier {
       final wasFailed = _writeFailed;
       try {
         await _store.writeLog(snapshot);
+        if ((includeMisses || _writeFailed) && _misses.isNotEmpty) {
+          await _store.writeMisses(jsonEncode(_misses));
+        }
         _writeFailed = false;
       } on Exception {
         _writeFailed = true;
@@ -245,12 +286,13 @@ class JournalLog extends ChangeNotifier {
     });
   }
 
-  Future<void> retry() => _save();
+  Future<void> retry() => _save(includeMisses: true);
 
   Future<void> clear() async {
     await _writes;
     await _store.eraseLog();
     _days.clear();
+    _misses.clear();
     _readFailed = false;
     _writeFailed = false;
     notifyListeners();
