@@ -9,6 +9,7 @@ import '../features/armor/armor.dart';
 import '../features/armor/issue.dart';
 import '../features/focus/focus.dart';
 import '../features/logic/logic.dart';
+import '../features/memory/scene.dart';
 import '../training/exercise.dart';
 import '../training/journal_log.dart';
 import '../training/run.dart';
@@ -31,6 +32,7 @@ class PracticePage extends StatefulWidget {
 
 class _PracticePageState extends State<PracticePage> {
   Track _track = Track.focus;
+  MemoryPlace _place = MemoryPlace.station;
   late int _level = widget.log.levelFor(_track, widget.day);
   int _seed = Random().nextInt(1 << 30);
   int _case = 0;
@@ -127,6 +129,17 @@ class _PracticePageState extends State<PracticePage> {
           onChanged: (pace) => setState(() => _level = pace.level),
         ),
       ] else ...[
+        if (_track == Track.memory) ...[
+          const Caption('Место съёмки'),
+          const SizedBox(height: 10),
+          JournalChoices(
+            labels: [for (final place in MemoryPlace.values) place.label],
+            selected: _place.index,
+            onSelect: (index) =>
+                setState(() => _place = MemoryPlace.values[index]),
+          ),
+          const SizedBox(height: 18),
+        ],
         const Caption('Сложность'),
         const SizedBox(height: 10),
         JournalChoices(
@@ -201,7 +214,7 @@ class _PracticePageState extends State<PracticePage> {
         final seed = _track == Track.logic ? _case : _seed++;
         _open(
           TrainingRun.practice(
-            practice: (track: _track, seed: seed, level: _level),
+            practice: (track: _track, seed: seed, level: _level, place: _place),
           ),
         );
       }),

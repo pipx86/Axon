@@ -7,6 +7,7 @@ import '../features/focus/focus.dart';
 import '../features/focus/timed_focus.dart';
 import '../features/logic/logic.dart';
 import '../features/memory/memory.dart';
+import '../features/memory/scene.dart';
 import '../journal/results.dart';
 import 'exercise.dart';
 import 'journal_log.dart';
@@ -25,7 +26,7 @@ class TrainingRun extends StatefulWidget {
       armor = null,
       day = null;
 
-  final ({Track track, int level, int seed})? practice;
+  final ({Track track, int level, int seed, MemoryPlace place})? practice;
   final JournalLog? log;
   final ArmorController? armor;
   final int? day;
@@ -80,9 +81,11 @@ class _TrainingRunState extends State<TrainingRun> with WidgetsBindingObserver {
         (track == Track.logic ? log!.investigationSeed(day!, level) : day);
     _plane = seed == null;
     if (_plane) widget.armor!.openCover();
-    final task = track == Track.logic && seed != null
-        ? 1 + seed % casesPerLevel(level)
-        : 0;
+    final task = switch (track) {
+      Track.logic when seed != null => 1 + seed % casesPerLevel(level),
+      Track.memory when practice?.place == MemoryPlace.harbor => 1,
+      _ => 0,
+    };
     late final ExerciseSession next;
     next = ExerciseSession(
       track: track,
@@ -148,7 +151,10 @@ class _TrainingRunState extends State<TrainingRun> with WidgetsBindingObserver {
     }
     return switch (session.track) {
       Track.focus => TimedFocus(session: session),
-      Track.memory => MemoryExercise(session: session),
+      Track.memory => MemoryExercise(
+        session: session,
+        place: widget.practice?.place ?? MemoryPlace.station,
+      ),
       Track.logic when _plane => ArmorIssue(
         controller: widget.armor!,
         session: session,

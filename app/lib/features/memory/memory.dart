@@ -6,22 +6,58 @@ import '../../design/palette.dart';
 import '../../design/sound.dart';
 import '../../training/exercise.dart';
 import 'artwork.dart';
+import 'harbor.dart';
 import 'scene.dart';
 
-class MemoryExercise extends StatefulWidget {
-  const MemoryExercise({super.key, required this.session});
+class MemoryExercise extends StatelessWidget {
+  const MemoryExercise({
+    super.key,
+    required this.session,
+    this.place = MemoryPlace.station,
+  });
 
   final ExerciseSession session;
+  final MemoryPlace place;
 
   @override
-  State<MemoryExercise> createState() => _MemoryExerciseState();
+  Widget build(BuildContext context) => switch (place) {
+    MemoryPlace.station => _Witness<Detail, StationScene>(
+      session,
+      place,
+      StationScene.new,
+      StationPainter.new,
+    ),
+    MemoryPlace.harbor => _Witness<HarborDetail, HarborScene>(
+      session,
+      place,
+      HarborScene.new,
+      HarborPainter.new,
+    ),
+  };
 }
 
-class _MemoryExerciseState extends State<MemoryExercise> {
-  late final _scene = StationScene(
+class _Witness<D extends SceneDetail, S extends MemoryScene<D>>
+    extends StatefulWidget {
+  const _Witness(this.session, this.place, this.create, this.paint);
+
+  final ExerciseSession session;
+  final MemoryPlace place;
+  final S Function({required int seed, required int level}) create;
+  final ScenePainter Function(S scene, {D? detail}) paint;
+
+  @override
+  State<_Witness<D, S>> createState() => _WitnessState<D, S>();
+}
+
+class _WitnessState<D extends SceneDetail, S extends MemoryScene<D>>
+    extends State<_Witness<D, S>> {
+  late final S _scene = widget.create(
     seed: widget.session.seed,
     level: widget.session.level,
   );
+
+  ScenePainter _paint(D? detail) => widget.paint(_scene, detail: detail);
+
   final _answers = <String>[];
   bool _studying = true;
   bool _finished = false;
@@ -30,7 +66,7 @@ class _MemoryExerciseState extends State<MemoryExercise> {
 
   ExerciseScore _summarize() {
     var correct = 0;
-    Detail? missed;
+    D? missed;
     for (final (index, question) in _scene.questions.indexed) {
       if (_answers[index] == _scene.answer(question.detail)) {
         correct++;
@@ -38,22 +74,10 @@ class _MemoryExerciseState extends State<MemoryExercise> {
         missed ??= question.detail;
       }
     }
-    final insight = switch (missed) {
-      null =>
-        'Все ответы совпали с кадром. А какие детали запомнились без вопросов?',
-      Detail.clock => 'Время можно запомнить как два направления: куда смотрит короткая стрелка и куда длинная.',
-      Detail.birds => 'Попробуй не только сосчитать птиц, но и представить, как они расположены.',
-      Detail.sign =>
-        'Свяжи номер с местом: произнеси его про себя, глядя на столб.',
-      Detail.train || Detail.cab || Detail.locomotive => 'Собери приметы в одну фразу: цвет поезда, его название и сторона, где находится кабина.',
-      Detail.window => 'Считай окна от края кадра, а не от кабины: поезд может смотреть в любую сторону.',
-      Detail.object || Detail.sticker || Detail.baggage =>
-        'Раздели две приметы багажа: что на чемодане, а что рядом с ним?',
-    };
     return ExerciseScore(
       correct: correct,
       total: _answers.length,
-      insight: insight,
+      insight: missed?.tip ?? 'Все ответы совпали с кадром. А какие детали запомнились без вопросов?',
     );
   }
 
@@ -80,7 +104,7 @@ class _MemoryExerciseState extends State<MemoryExercise> {
       return ExerciseSheet(
         session: widget.session,
         title: widget.session.track.title,
-        status: 'На перроне',
+        status: widget.place.location,
         action: IssueAction(
           'Закрыть кадр',
           () => setState(() => _studying = false),
@@ -88,10 +112,13 @@ class _MemoryExerciseState extends State<MemoryExercise> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(switch (_scene.level) {
-              1 => 'Рассмотри перрон. Затем закрой кадр и ответь по памяти на три вопроса.',
-              2 => 'Рассмотри перрон и закрой кадр. Впереди пять вопросов. Один из них — сразу о двух деталях.',
-              _ => 'Рассмотри перрон и закрой кадр. Впереди семь вопросов. Запоминай, какие детали были вместе.',
+            Text(switch (widget.session.level) {
+              1 =>
+                'Рассмотри ${widget.place.label.toLowerCase()}. Затем закрой кадр и ответь по памяти на три вопроса.',
+              2 =>
+                'Рассмотри ${widget.place.label.toLowerCase()} и закрой кадр. Впереди пять вопросов. Один из них — сразу о двух деталях.',
+              _ =>
+                'Рассмотри ${widget.place.label.toLowerCase()} и закрой кадр. Впереди семь вопросов. Запоминай, какие детали были вместе.',
             }),
             const SizedBox(height: 16),
             _poster(),
@@ -104,7 +131,7 @@ class _MemoryExerciseState extends State<MemoryExercise> {
     if (index == total) {
       return ExerciseSheet(
         session: widget.session,
-        title: 'Снова на перроне',
+        title: 'Снова ${widget.place.location}',
         status: 'Разбор',
         background: InkColors.orange,
         action: IssueAction(widget.session.finishLabel, _finish),
@@ -117,8 +144,9 @@ class _MemoryExerciseState extends State<MemoryExercise> {
             const SizedBox(height: 16),
             for (final (i, question) in _scene.questions.indexed)
               _Evidence(
-                scene: _scene,
                 detail: question.detail,
+                painter: _paint(question.detail),
+                answer: _scene.answer(question.detail),
                 response: _answers[i],
               ),
             Divider(height: 2, thickness: 1.5, color: context.inks.text),
@@ -174,14 +202,14 @@ class _MemoryExerciseState extends State<MemoryExercise> {
     container: true,
     image: true,
     label: _scene.description,
-    child: _Print(StationPainter(_scene)),
+    child: _Print(_paint(null)),
   );
 }
 
 class _Print extends StatelessWidget {
   const _Print(this.painter);
 
-  final StationPainter painter;
+  final ScenePainter painter;
 
   @override
   Widget build(BuildContext context) => AspectRatio(
@@ -238,22 +266,24 @@ class _Option extends StatelessWidget {
 
 class _Evidence extends StatelessWidget {
   const _Evidence({
-    required this.scene,
     required this.detail,
+    required this.painter,
+    required this.answer,
     required this.response,
   });
 
-  final StationScene scene;
-  final Detail detail;
+  final SceneDetail detail;
+  final ScenePainter painter;
+  final String answer;
   final String response;
 
   @override
   Widget build(BuildContext context) {
-    final answer = scene.answer(detail);
     final wide =
-        detail == Detail.locomotive ||
-        detail == Detail.baggage ||
-        detail == Detail.window;
+        painter.aspect > 2.4 ||
+        detail == HarborDetail.ring ||
+        detail == HarborDetail.flag ||
+        detail == HarborDetail.cargo;
     final large = wide || MediaQuery.textScalerOf(context).scale(16) > 22;
     final crop = SizedBox(
       width: wide
@@ -261,9 +291,7 @@ class _Evidence extends StatelessWidget {
           : large
           ? 124
           : 98,
-      child: ExcludeSemantics(
-        child: _Print(StationPainter(scene, detail: detail)),
-      ),
+      child: ExcludeSemantics(child: _Print(painter)),
     );
     final evidence = Column(
       crossAxisAlignment: CrossAxisAlignment.start,

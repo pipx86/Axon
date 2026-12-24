@@ -1,6 +1,29 @@
 import 'dart:math';
 
-enum Detail {
+enum MemoryPlace {
+  station('Перрон', 'на перроне'),
+  harbor('Порт', 'в порту');
+
+  const MemoryPlace(this.label, this.location);
+  final String label;
+  final String location;
+}
+
+abstract interface class SceneDetail {
+  String get prompt;
+  String get caption;
+  String get tip;
+}
+
+typedef Question<D extends SceneDetail> = ({D detail, List<String> options});
+
+abstract interface class MemoryScene<D extends SceneDetail> {
+  List<Question<D>> get questions;
+  String get description;
+  String answer(D detail);
+}
+
+enum Detail implements SceneDetail {
   train('Как назывался поезд?', 'На борту'),
   cab('Где была кабина?', 'Кабина поезда'),
   locomotive('Какого цвета поезд и где кабина?', 'Цвет и кабина'),
@@ -13,8 +36,22 @@ enum Detail {
   clock('Что показывали часы?', 'Вокзальные часы');
 
   const Detail(this.prompt, this.caption);
+  @override
   final String prompt;
+  @override
   final String caption;
+
+  @override
+  String get tip => switch (this) {
+    Detail.clock => 'Время можно запомнить как два направления: куда смотрит короткая стрелка и куда длинная.',
+    Detail.birds => 'Попробуй не только сосчитать птиц, но и представить, как они расположены.',
+    Detail.sign =>
+      'Свяжи номер с местом: произнеси его про себя, глядя на столб.',
+    Detail.train || Detail.cab || Detail.locomotive => 'Собери приметы в одну фразу: цвет поезда, его название и сторона, где находится кабина.',
+    Detail.window => 'Считай окна от края кадра, а не от кабины: поезд может смотреть в любую сторону.',
+    Detail.object || Detail.sticker || Detail.baggage =>
+      'Раздели две приметы багажа: что на чемодане, а что рядом с ним?',
+  };
 }
 
 enum Luggage {
@@ -37,9 +74,7 @@ enum Sticker {
   final String label;
 }
 
-typedef Question = ({Detail detail, List<String> options});
-
-class StationScene {
+class StationScene implements MemoryScene<Detail> {
   StationScene({required int seed, required this.level}) {
     final random = Random(seed);
     T pick<T>(List<T> values) => values[random.nextInt(values.length)];
@@ -122,8 +157,10 @@ class StationScene {
     'Третье слева',
     'Четвёртое слева',
   ];
-  late final List<Question> questions;
+  @override
+  late final List<Question<Detail>> questions;
 
+  @override
   String get description =>
       'Перрон в горах. Птиц в небе: $birds. На часах ${answer(Detail.clock)}. '
       '${blue ? 'Синий' : 'Оранжевый'} поезд «$train», кабина ${cabRight ? 'справа' : 'слева'}. '
@@ -137,6 +174,7 @@ class StationScene {
   static String _bagView(Luggage item, Sticker mark) =>
       '${item.label} и ${mark.label.toLowerCase()}';
 
+  @override
   String answer(Detail detail) => switch (detail) {
     Detail.train => train,
     Detail.cab => cabRight ? 'Справа' : 'Слева',

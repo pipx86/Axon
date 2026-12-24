@@ -627,6 +627,76 @@ void main() {
   );
 
   testWidgets(
+    'Thoughts cross album leaves newest first and open the matching historical stamp',
+    (tester) async {
+      phone(tester);
+      tester.view.physicalSize = const Size(320, 568);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.65;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final disk = _Local();
+      final log = JournalLog(disk);
+      for (var day = 18000; day < 18010; day++) {
+        for (final track in Track.values) {
+          log.record(
+            day,
+            track,
+            Attempt(
+              1,
+              ExerciseScore(
+                correct: 0,
+                total: 1,
+                insight: '${track.label} $day',
+              ),
+              1,
+              rules: day < 18009 ? null : Attempt.currentRules,
+            ),
+          );
+        }
+      }
+      log.record(18010, Track.focus, attempt);
+      await log.saved;
+      final original = disk.saved;
+      final restored = JournalLog(disk);
+      await restored.restore();
+      final history = restored.completedThrough(18010);
+      final ninth = collectSheet(history, 0).last;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Paper(
+            background: InkColors.cream,
+            child: StampAlbum(history: history),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      Future<void> tap(String text) => press(tester, find.text(text));
+      await tap('Мысли дня');
+      final newest = find.text('Логика 18009');
+      final previous = find.text('Логика 18008');
+      await tester.scrollUntilVisible(previous, 180);
+      expect(
+        tester.getTopLeft(newest).dy,
+        lessThan(tester.getTopLeft(previous).dy),
+      );
+      expect(find.text('Внимание 18009'), findsNothing);
+      expect(find.text(attempt.score.insight), findsNothing);
+      await press(tester, previous);
+      expect(find.text('МАРКА № 09'), findsOneWidget);
+      expect(find.bySemanticsLabel(ninth.stamp.description), findsOneWidget);
+      await tap('К альбому');
+      expect(find.text('Логика 18008'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Логика 18000'), 300);
+      await tap('Логика 18000');
+      expect(find.text('МАРКА № 01'), findsOneWidget);
+      await tap('К альбому');
+      await tester.scrollUntilVisible(find.text('Марки'), -300);
+      await tap('Марки');
+      expect(find.text('ЛИСТ 02'), findsOneWidget);
+      expect(disk.saved, original);
+    },
+  );
+
+  testWidgets(
     'Older results highlight their own leaf; paging and backs retain the right insight',
     (tester) async {
       phone(tester);
@@ -779,6 +849,7 @@ void main() {
       Future<void> tap(String text) => press(tester, find.text(text));
       await tap('Альбом');
       expect(find.text('ВСЕГО: 0'), findsOneWidget);
+      expect(find.text('Мысли дня'), findsNothing);
       for (var i = 9; i >= 0; i--) {
         await tap('Сегодня');
         for (final track in Track.values) {
@@ -788,6 +859,11 @@ void main() {
         await tap('Альбом');
         expect(find.text('ВСЕГО: ${10 - i}'), findsOneWidget);
         expect(find.text(i == 0 ? 'ЛИСТ 02' : 'ЛИСТ 01'), findsOneWidget);
+        if (i == 9 || i == 1) {
+          await tap('Мысли дня');
+          expect(find.text(attempt.score.insight), findsWidgets);
+          await tap('Марки');
+        }
       }
       await press(tester, find.byTooltip('Предыдущий лист'));
       await tap('Прогресс');
@@ -1088,6 +1164,52 @@ void main() {
       await press(tester, find.byTooltip('Выйти из задания'));
       expect(await start(change: true), sheet);
       expect(log.edition(day).attempts, isEmpty);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'Harbor practice at every level leaves the daily station and archive untouched',
+    (tester) async {
+      phone(tester);
+      final disk = _Local();
+      final log = JournalLog(disk);
+      final day = dayOf(DateTime.now());
+      for (final track in Track.values) {
+        log.record(day - 1, track, attempt);
+      }
+      log.record(day, Track.focus, attempt);
+      await log.saved;
+      final original = disk.saved;
+      await tester.pumpWidget(AxonApp(log: log, armor: ArmorController(disk)));
+      await tester.pumpAndSettle();
+      Future<void> tap(String text) => press(tester, find.text(text));
+      await tap('Практика');
+      await tap('Память');
+      await tap('Порт');
+      for (final (index, label) in ['Легко', 'Средне', 'Сложно'].indexed) {
+        await tap(label);
+        await tap('Начать: память');
+        expect(find.text('В ПОРТУ'), findsOneWidget);
+        await tap('Закрыть кадр');
+        final total = 3 + 2 * index;
+        for (var i = 1; i <= total; i++) {
+          await press(tester, find.byType(OutlinedButton).first);
+          await tap(i == total ? 'Сверить с кадром' : 'Дальше');
+        }
+        expect(find.text('СНОВА В ПОРТУ'), findsOneWidget);
+        await tester.scrollUntilVisible(find.text('Завершить тренировку'), 400);
+        await tap('Завершить тренировку');
+        await tap('К другим заданиям');
+        expect(log.completedThrough(day), hasLength(1));
+        expect(log.streak(day), 1);
+        expect(log.edition(day).attempts, hasLength(1));
+        expect(disk.saved, original);
+      }
+      await tap('Сегодня');
+      await tap('Продолжить занятие');
+      expect(find.text('НА ПЕРРОНЕ'), findsOneWidget);
+      await press(tester, find.byTooltip('Выйти из задания'));
       await tester.pumpWidget(const SizedBox());
     },
   );

@@ -99,7 +99,8 @@
         const body = table.createTBody();
         for (const stage of person.stages) {
           const tr = body.insertRow();
-          const title = {focus:'Внимание',memory:'Память',logic:'Логика'}[stage.track];
+          const title = stage.track === 'memory' ? memoryTitle(stage.task) :
+            stage.track === 'focus' ? 'Внимание' : 'Логика';
           const task = stage.track !== 'logic' ? '' : stage.task ? ` · дело ${stage.task}` : ' · броня';
           const mode = stage.mode === 'day' ? 'Выпуск' : 'Практика';
           tr.insertCell().textContent = `${mode} · ${title} · ур. ${stage.level}${task}`;

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
+import { validSnapshot } from './stats.mjs';
 
 const source = await readFile(new URL('./report.js', import.meta.url), 'utf8');
 const pilotReport = runInNewContext(`${source}\npilotReport`);
@@ -62,6 +63,26 @@ test('build selection leaves visits and retention intact, but filters samples an
   assert.deepEqual(all.tech, [{ os: 'ios', browser: 'safari', width: 'phone', build: 10,
     sessions: 2, loads: 1, load: 180, errors: 2, frames: 8, slow: 2 }]);
   assert.equal(report(visits).all.tech.length, 2);
+});
+
+test('harbor is practice only; per-level counts stay separate from the station', () => {
+  for (const level of [1, 2, 3]) {
+    const harbor = { ...logic, mode:'practice', track:'memory', level, ends:1, total:2 * level + 1, correct:2 };
+    const station = { ...harbor, task:0, correct:1 };
+    const allowed = (row, build = 22) => validSnapshot({
+      revision:1, stats:stats({build, stages:[row]}),
+    });
+    assert.ok(allowed(station, 20));
+    assert.ok(allowed(harbor));
+    assert.ok(!allowed(harbor, 21));
+    assert.ok(!allowed({...harbor, mode:'day'}));
+    assert.ok(!allowed({...harbor, task:2}));
+    assert.ok(!allowed({...harbor, track:'focus', total:3}));
+    assert.ok(!allowed({...harbor, total:harbor.total - 1}));
+    const {all} = report([visit(1, midnight, stats({build:22, stages:[station, harbor]}))]);
+    assert.deepEqual(all.stages.map(r => [r.task, r.correct]), [[0, 1], [1, 2]]);
+    assert.deepEqual(all.funnel, [1, 0, 0, 0, 0]);
+  }
 });
 
 test('partial attempts count starters and finishers independently across sessions', () => {

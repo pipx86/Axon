@@ -4,6 +4,10 @@ const featureNames = {
   review:'По этапам', history:'Повтор итогов', weekly:'Итоги недели', graph:'График и рекорды', settings:'Звук и оформление',
 };
 
+function memoryTitle(task) {
+  return task === 1 ? 'Память · Порт' : 'Память · Перрон';
+}
+
 function deviceLabel(row) {
   const os = {ios:'iOS', android:'Android', windows:'Windows', mac:'macOS', other:'Другая ОС'};
   const browsers = {safari:'Safari', chrome:'Chrome', firefox:'Firefox', edge:'Edge', other:'Другой браузер'};
@@ -257,7 +261,7 @@ function renderPanels(data, build = 0) {
   function stageRow(stage) {
     const {track, level, task, starts, ends, users, finishers, correct, total, seconds} = stage;
     const row = node('div', null, 'entry');
-    let title = track === 'focus' ? 'Внимание' : 'Память';
+    let title = track === 'focus' ? 'Внимание' : memoryTitle(task);
     if (track === 'logic') {
       const name = task === 0 ? 'Куда поставить броню?' : cases[level - 1][task - 1] || `Задача № ${task}`;
       title = `Логика · ${name}`;

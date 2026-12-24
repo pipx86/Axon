@@ -5,7 +5,10 @@ import 'package:path_drawing/path_drawing.dart';
 
 import '../../design/halftone.dart';
 import '../../design/palette.dart';
+import 'harbor.dart';
 import 'scene.dart';
+
+part 'harbor_art.dart';
 
 const _ink = InkColors.ink;
 const _paper = InkColors.cream;
@@ -85,10 +88,61 @@ class _Press {
     canvas.drawPath(shape, _dots);
   }
 
-  void frame(Rect rect) => canvas.drawRect(rect.deflate(1.1), _pen(2.2, _ink));
+  void emblem(Sticker sign) {
+    box(-22, -21, 44, 42, _paper, 3, 2.2);
+    switch (sign) {
+      case Sticker.star:
+        path(
+          'M0 -16L5 -6L17 -5L8 3L11 15L0 9L-11 15L-8 3L-17 -5L-5 -6Z',
+          _blue,
+          1.2,
+        );
+      case Sticker.bolt:
+        path('M1 -17H14L3 -4H12L-11 17L-4 3H-14Z', _blue, 1.2);
+      case Sticker.heart:
+        path('M0 -8C-12 -24 -29 -4 0 15C29 -4 12 -24 0 -8Z', _blue, 1.2);
+      case Sticker.anchor:
+        path(
+          'M0 -7V14M-9 -4H9M-14 3Q0 24 14 3M-14 3V9M14 3V9',
+          null,
+          4.2,
+          _blue,
+        );
+        disc(0, -11, 5.5, _blue);
+        disc(0, -11, 2, _paper);
+    }
+  }
 }
 
-class StationPainter extends CustomPainter {
+abstract class ScenePainter extends CustomPainter {
+  const ScenePainter();
+
+  Rect get _view;
+  double get aspect => _view.width / _view.height;
+  void _draw(Canvas canvas);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final view = _view;
+    canvas.save();
+    canvas.scale(size.width / view.width, size.height / view.height);
+    canvas.translate(-view.left, -view.top);
+    canvas.clipRect(view);
+    final paint = Paint()..color = _paper;
+    canvas.drawRect(view, paint);
+    _draw(canvas);
+    canvas.drawRect(
+      view.deflate(1.1),
+      paint
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.2
+        ..color = _ink,
+    );
+    canvas.restore();
+  }
+}
+
+class StationPainter extends ScenePainter {
   const StationPainter(this.scene, {this.detail});
 
   final StationScene scene;
@@ -97,6 +151,7 @@ class StationPainter extends CustomPainter {
   static const _poster = Rect.fromLTWH(0, 0, 360, 316);
 
   // Crop the evidence next to each answer so the picture need not stay in view.
+  @override
   Rect get _view => switch (detail) {
     null => _poster,
     Detail.train => Rect.fromLTWH(scene.cabRight ? 25 : 181, 133, 154, 96),
@@ -111,17 +166,9 @@ class StationPainter extends CustomPainter {
     Detail.clock => const Rect.fromLTWH(238, 1, 122, 102),
   };
 
-  double get aspect => _view.width / _view.height;
-
   @override
-  void paint(Canvas canvas, Size size) {
-    final view = _view;
-    canvas.save();
-    canvas.scale(size.width / view.width, size.height / view.height);
-    canvas.translate(-view.left, -view.top);
-    canvas.clipRect(view);
+  void _draw(Canvas canvas) {
     final press = _Station(canvas, scene);
-    press.box(view.left, view.top, view.width, view.height, _paper);
     switch (detail) {
       case null:
         press
@@ -150,8 +197,6 @@ class StationPainter extends CustomPainter {
           ..object()
           ..caseAndSticker();
     }
-    press.frame(view);
-    canvas.restore();
   }
 
   @override
@@ -403,28 +448,7 @@ class _Station extends _Press {
     canvas.save();
     canvas.translate(267, 273);
     canvas.rotate(-.16);
-    box(-22, -21, 44, 42, _paper, 3, 2.2);
-    switch (scene.sticker) {
-      case Sticker.star:
-        path(
-          'M0 -16L5 -6L17 -5L8 3L11 15L0 9L-11 15L-8 3L-17 -5L-5 -6Z',
-          _blue,
-          1.2,
-        );
-      case Sticker.bolt:
-        path('M1 -17H14L3 -4H12L-11 17L-4 3H-14Z', _blue, 1.2);
-      case Sticker.heart:
-        path('M0 -8C-12 -24 -29 -4 0 15C29 -4 12 -24 0 -8Z', _blue, 1.2);
-      case Sticker.anchor:
-        path(
-          'M0 -7V14M-9 -4H9M-14 3Q0 24 14 3M-14 3V9M14 3V9',
-          null,
-          4.2,
-          _blue,
-        );
-        disc(0, -11, 5.5, _blue);
-        disc(0, -11, 2, _paper);
-    }
+    emblem(scene.sticker);
     canvas.restore();
   }
 }

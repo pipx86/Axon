@@ -1,3 +1,4 @@
+import 'package:axon/features/memory/harbor.dart';
 import 'package:axon/features/memory/memory.dart';
 import 'package:axon/features/memory/scene.dart';
 import 'package:axon/training/exercise.dart';
@@ -135,10 +136,55 @@ void main() {
     expect(times, containsAll(['11:45', '12:45', '5:45', '6:45']));
   });
 
+  test('Harbor questions have one solution, balanced pairs and no hints from earlier answers', () {
+    for (final level in [1, 2, 3]) {
+      final flags = <String>{};
+      final cargo = <String>{};
+      for (var seed = 0; seed < 100; seed++) {
+        final scene = HarborScene(seed: seed, level: level);
+        final details = scene.questions.map((q) => q.detail).toSet();
+        expect(details, hasLength(2 * level + 1));
+        expect(
+          details,
+          isNot(containsAll([HarborDetail.cargo, HarborDetail.symbol])),
+        );
+        if (level >= 2) {
+          expect(details, containsAll([HarborDetail.flag, HarborDetail.pier]));
+        }
+        if (level == 3) {
+          expect(details, containsAll([HarborDetail.ring, HarborDetail.cargo]));
+        }
+        for (final q in scene.questions) {
+          final correct = scene.answer(q.detail);
+          expect(q.options, contains(correct));
+          expect(q.options.toSet(), hasLength(level == 1 ? 3 : 4));
+          if (q.detail == HarborDetail.pier && level > 1) {
+            for (final n in q.options) {
+              expect(q.options, contains('${n[1]}${n[0]}'));
+            }
+          }
+          if (q.detail == HarborDetail.flag || q.detail == HarborDetail.cargo) {
+            (q.detail == HarborDetail.flag ? flags : cargo).add(correct);
+            expect(scene.description, contains(correct.toLowerCase()));
+            final pair = correct.split(', ');
+            expect(
+              q.options.where((s) => s.startsWith(pair.first)),
+              hasLength(2),
+            );
+            expect(q.options.where((s) => s.endsWith(pair.last)), hasLength(2));
+          }
+        }
+      }
+      if (level >= 2) expect(flags, hasLength(4));
+      if (level == 3) expect(cargo, hasLength(8));
+    }
+  });
+
   Future<void> open(
     WidgetTester tester,
     ExerciseSession session, {
     double scale = 1,
+    MemoryPlace place = MemoryPlace.station,
   }) async {
     tester.view.physicalSize = const Size(320, 568);
     tester.view.devicePixelRatio = 1;
@@ -153,7 +199,7 @@ void main() {
           ),
           child: child!,
         ),
-        home: MemoryExercise(session: session),
+        home: MemoryExercise(session: session, place: place),
       ),
     );
     await tester.pumpAndSettle();
@@ -171,6 +217,51 @@ void main() {
     if (twice) await tester.tap(control);
     await tester.pumpAndSettle();
   }
+
+  testWidgets(
+    'Harbor hides all clues, then reviews the exact missed pair on a short screen',
+    (tester) async {
+      final results = <ExerciseScore>[];
+      final session = ExerciseSession(
+        track: Track.memory,
+        seed: 22,
+        level: 3,
+        daily: false,
+        onExit: () => fail('Unexpected exit'),
+        onComplete: results.add,
+      );
+      final scene = HarborScene(seed: session.seed, level: session.level);
+      await open(tester, session, scale: 1.65, place: MemoryPlace.harbor);
+      final poster = find.bySemanticsLabel(scene.description);
+      expect(poster, findsOneWidget);
+      await press(tester, 'Закрыть кадр');
+      final wrong = scene.questions
+          .singleWhere((q) => q.detail == HarborDetail.cargo)
+          .options
+          .firstWhere((s) => s != scene.answer(HarborDetail.cargo));
+      for (final q in scene.questions) {
+        expect(poster, findsNothing);
+        expect(find.text(q.detail.prompt.toUpperCase()), findsOneWidget);
+        await press(
+          tester,
+          q.detail == HarborDetail.cargo ? wrong : scene.answer(q.detail),
+        );
+        await press(
+          tester,
+          q == scene.questions.last ? 'Сверить с кадром' : 'Дальше',
+          twice: true,
+        );
+      }
+      expect(results, isEmpty);
+      expect(poster, findsOneWidget);
+      expect(find.text('Твой ответ: $wrong'), findsOneWidget);
+      expect(find.text(scene.answer(HarborDetail.cargo)), findsOneWidget);
+      expect(find.text(HarborDetail.cargo.tip), findsOneWidget);
+      await press(tester, session.finishLabel, twice: true);
+      expect(results.single.correct, 6);
+      expect(results.single.total, 7);
+    },
+  );
 
   testWidgets(
     'Closing the picture also removes its description; exit does not score',
