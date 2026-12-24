@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -33,6 +34,37 @@ class _WordmarkState extends State<Wordmark>
   );
   static const _rest = Offset(3, -3);
   final _pupil = ValueNotifier(_rest);
+  int _taps = 0;
+  Timer? _calm;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (widget.onEye != null &&
+        (!TickerMode.valuesOf(context).enabled ||
+            ModalRoute.isCurrentOf(context) == false)) {
+      _calm?.cancel();
+      _taps = 0;
+    }
+  }
+
+  void _poke() {
+    _calm?.cancel();
+    if (_taps == 3) {
+      _tap?.reset();
+      setState(() => _taps = 0);
+      widget.onEye!();
+      return;
+    }
+    setState(() => _taps++);
+    if (!MediaQuery.disableAnimationsOf(context)) _hop.forward(from: 0);
+    if (!MediaQuery.accessibleNavigationOf(context)) {
+      _calm = Timer(
+        const Duration(seconds: 4),
+        () => setState(() => _taps = 0),
+      );
+    }
+  }
 
   @override
   void initState() {
@@ -65,6 +97,7 @@ class _WordmarkState extends State<Wordmark>
   @override
   void dispose() {
     widget.gaze?.removeListener(_look);
+    _calm?.cancel();
     _pupil.dispose();
     _tap?.dispose();
     super.dispose();
@@ -74,7 +107,7 @@ class _WordmarkState extends State<Wordmark>
   Widget build(BuildContext context) {
     final still = MediaQuery.disableAnimationsOf(context);
     void hop() {
-      if (widget.intro == null && !still) _hop.forward(from: 0);
+      if (widget.intro == null && !still && _taps == 0) _hop.forward(from: 0);
     }
 
     final logo = RepaintBoundary(
@@ -91,6 +124,7 @@ class _WordmarkState extends State<Wordmark>
               widget.intro ?? _hop,
               widget.intro != null,
               still,
+              _taps,
             ),
           ),
         ),
@@ -101,7 +135,7 @@ class _WordmarkState extends State<Wordmark>
       child: MouseRegion(
         onEnter: (_) => hop(),
         child: Listener(
-          onPointerDown: (_) => hop(),
+          onPointerDown: widget.onEye == null ? (_) => hop() : null,
           behavior: HitTestBehavior.opaque,
           child: widget.onEye == null
               ? logo
@@ -117,8 +151,17 @@ class _WordmarkState extends State<Wordmark>
                         child: Semantics(
                           button: true,
                           label: 'Глаз в логотипе',
+                          value: switch (_taps) {
+                            1 => 'Удивлён',
+                            2 => 'Прищурился',
+                            3 => 'Сердится',
+                            _ => null,
+                          },
+                          hint: _taps == 3
+                              ? 'Открыть секретный выпуск'
+                              : 'Коснись несколько раз',
                           child: InkResponse(
-                            onTap: widget.onEye,
+                            onTap: _poke,
                             radius: 22,
                             child: const SizedBox.square(dimension: 48),
                           ),
@@ -134,7 +177,9 @@ class _WordmarkState extends State<Wordmark>
 }
 
 class _Logo extends CustomPainter {
-  _Logo(this.gaze, this.hop, this.intro, this.still) : super(repaint: hop);
+  _Logo(this.gaze, this.hop, this.intro, this.still, this.taps)
+    : super(repaint: hop);
+  final int taps;
   final Offset gaze;
   final Animation<double> hop;
   final bool intro;
@@ -161,17 +206,61 @@ class _Logo extends CustomPainter {
 
     final lift = arc(.11, .62) + .29 * arc(.68, .94);
     final squash = .19 * arc(0, .11) + .21 * arc(.60, .71) + .08 * arc(.93, 1);
-    canvas.translate(77, 18 - (intro ? 22 : 7) * lift + 15 * squash);
+    final angry = taps == 3;
+    final jump = intro ? 22 : (taps == 1 ? 10 : 7);
+    final shake = angry ? math.sin(8 * math.pi * t) * (1 - t) * 2.4 : 0.0;
+    canvas.translate(
+      77 + shake,
+      18 - (taps < 2 ? jump : 2) * lift + 15 * squash,
+    );
     canvas.scale(1 + .35 * squash, 1 - squash);
-    canvas.drawCircle(Offset.zero, 15, paint);
-    canvas.translate(gaze.dx * (1 - lift) - 3 * lift, gaze.dy);
-    canvas.scale(1, 1 - .93 * arc(.56, .74));
-    canvas.drawCircle(Offset.zero, 6, paint..color = InkColors.blue);
+    canvas.save();
+    if (taps >= 2) {
+      // The top lid cuts into the letter; keep the pupil behind it.
+      final tilt = angry ? 7.0 : 1.5;
+      final lid = -6.0 + 5 * arc(.1, .53);
+      canvas.clipPath(
+        Path()
+          ..moveTo(-16, lid - tilt)
+          ..lineTo(16, lid + tilt)
+          ..lineTo(16, 16)
+          ..lineTo(-16, 16)
+          ..close(),
+      );
+    }
+    canvas.drawCircle(
+      Offset.zero,
+      15,
+      paint..color = angry ? InkColors.orange : InkColors.cream,
+    );
+    if (taps < 2) {
+      canvas.translate(gaze.dx * (1 - lift) - 3 * lift, gaze.dy);
+      canvas.scale(1, 1 - .93 * arc(.56, .74));
+    } else {
+      canvas.translate(gaze.dx * .6, 3 + gaze.dy * .3);
+    }
+    canvas.scale(angry ? .44 : 1.0, angry ? 1.25 : 1.0);
+    canvas.drawCircle(
+      Offset.zero,
+      taps == 1 ? 8 : 6,
+      paint..color = angry ? InkColors.ink : InkColors.blue,
+    );
     canvas.drawCircle(const Offset(2, -2), 2, paint..color = InkColors.cream);
+    canvas.restore();
+    if (angry) {
+      canvas.drawLine(
+        const Offset(-12, -16),
+        const Offset(12, -5),
+        paint
+          ..color = InkColors.orange
+          ..strokeWidth = 3.2,
+      );
+    }
   }
 
   @override
   bool shouldRepaint(_Logo oldDelegate) =>
+      taps != oldDelegate.taps ||
       gaze != oldDelegate.gaze ||
       hop != oldDelegate.hop ||
       still != oldDelegate.still ||

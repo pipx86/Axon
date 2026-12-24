@@ -237,7 +237,7 @@ void main() {
   );
 
   testWidgets(
-    'Only a tap on the eye starts the extra, with no mark or daily score',
+    'The fourth tap opens a still, interactive print with reduced motion and no score',
     (tester) async {
       phone(tester);
       tester.view.physicalSize = const Size(320, 568);
@@ -252,28 +252,83 @@ void main() {
       final logo = tester.getRect(find.byType(Wordmark));
       await tester.tapAt(logo.centerLeft + const Offset(10, 0));
       await tester.pumpAndSettle();
-      expect(find.byType(Dialog), findsNothing);
+      final close = find.byTooltip('Закрыть выпуск');
+      expect(close, findsNothing);
       final eye = logo.topLeft + Offset(logo.width * 77 / 121, logo.height / 2);
       await tester.dragFrom(eye, const Offset(0, 100));
       await tester.pumpAndSettle();
-      expect(find.byType(Dialog), findsNothing);
+      for (final mood in ['Удивлён', 'Прищурился', 'Сердится']) {
+        await tester.tapAt(eye);
+        await tester.pumpAndSettle();
+        expect(close, findsNothing);
+        expect(
+          tester
+              .getSemantics(find.bySemanticsLabel(RegExp('Глаз в логотипе')))
+              .value,
+          mood,
+        );
+      }
       await tester.tapAt(eye);
       await tester.pumpAndSettle();
-      final wrong = find.bySemanticsLabel(RegExp('смотрит вправо')).first;
-      final odd = find.bySemanticsLabel(RegExp('смотрит влево'));
-      await press(tester, wrong);
-      expect(find.textContaining('А кто налево?'), findsOneWidget);
-      final first = tester.getCenter(odd);
-      await press(tester, odd);
-      expect(find.text('ЕСТЬ КОНТАКТ!'), findsOneWidget);
-      await press(tester, find.text('Ещё раз'));
-      expect(tester.getCenter(odd), isNot(first));
+      expect(close, findsOneWidget);
+      expect(find.text('Сузить зрачок'), findsOneWidget);
+      await press(tester, find.bySemanticsLabel('Гравюра с глазом'));
+      expect(find.text('Вернуть круглый зрачок'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 10));
+      expect(find.text('Вернуть круглый зрачок'), findsOneWidget);
+      await press(tester, find.text('Вернуть круглый зрачок'));
+      expect(find.text('Сузить зрачок'), findsOneWidget);
       await press(tester, find.byTooltip('Закрыть выпуск'));
       expect(find.text('Начать занятие'), findsOneWidget);
       expect(log.edition(dayOf(DateTime.now())).attempts, isEmpty);
       await press(tester, find.text('Альбом'));
       expect(find.text('ВСЕГО: 0'), findsOneWidget);
       expect(disk.saved, isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'The eye calms down on a pause or tab change and a burst only opens one print',
+    (tester) async {
+      phone(tester);
+      final disk = _Local();
+      await tester.pumpWidget(
+        AxonApp(log: JournalLog(disk), armor: ArmorController(disk)),
+      );
+      await tester.pumpAndSettle();
+      final eye = tester.getCenter(
+        find.bySemanticsLabel(RegExp('Глаз в логотипе')),
+      );
+      final close = find.byTooltip('Закрыть выпуск');
+      Future<void> poke(int n) async {
+        for (var i = 0; i < n; i++) {
+          await tester.tapAt(eye);
+          await tester.pump(const Duration(milliseconds: 90));
+        }
+      }
+
+      await poke(3);
+      await tester.pump(const Duration(seconds: 5));
+      await poke(2);
+      expect(close, findsNothing);
+      await press(tester, find.text('Практика'));
+      await press(tester, find.text('Сегодня'));
+      await poke(3);
+      expect(close, findsNothing);
+      await poke(3);
+      await tester.pumpAndSettle();
+      expect(close, findsOneWidget);
+      await tester.tap(find.text('Ещё раз'));
+      await tester.pump(const Duration(milliseconds: 850));
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(close, findsNothing);
+      expect(find.text('Начать занятие'), findsOneWidget);
+      await poke(1);
+      expect(close, findsNothing);
+      await press(tester, find.text('Начать занятие'));
+      expect(find.text('Начать'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     },
   );

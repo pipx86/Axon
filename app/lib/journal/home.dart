@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show PointerDeviceKind;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -38,9 +39,43 @@ class JournalHome extends StatefulWidget {
 class _JournalHomeState extends State<JournalHome> with WidgetsBindingObserver {
   late DateTime _now;
   Timer? _boundary;
-  final _pointer = ValueNotifier<Offset?>(null);
   JournalSection _section = JournalSection.today;
   final _scroll = {JournalSection.today: ScrollController()};
+  final _pointer = ValueNotifier<Offset?>(null);
+  Timer? _release;
+
+  void _follow(PointerEvent event) {
+    _release?.cancel();
+    _pointer.value = event.position;
+  }
+
+  void _letGo(PointerUpEvent event) {
+    if (event.kind == PointerDeviceKind.mouse) return;
+    // Keep even a quick tap visible before the pupil glides home.
+    _release?.cancel();
+    _release = Timer(
+      const Duration(milliseconds: 520),
+      () => _pointer.value = null,
+    );
+  }
+
+  Widget _watch(Widget cover) {
+    if (MediaQuery.disableAnimationsOf(context)) return cover;
+    return MouseRegion(
+      onExit: (_) => _pointer.value = null,
+      onHover: (event) {
+        // Flutter Web maps pointerleave after touch-up to a final hover.
+        if (event.kind != PointerDeviceKind.touch) _follow(event);
+      },
+      child: Listener(
+        onPointerDown: _follow,
+        onPointerMove: _follow,
+        onPointerUp: _letGo,
+        onPointerCancel: (_) => _pointer.value = null,
+        child: cover,
+      ),
+    );
+  }
 
   void _select(JournalSection section) {
     if (section == _section) {
@@ -118,6 +153,7 @@ class _JournalHomeState extends State<JournalHome> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _boundary?.cancel();
+    _release?.cancel();
     _pointer.dispose();
     for (final controller in _scroll.values) {
       controller.dispose();
@@ -219,11 +255,8 @@ class _JournalHomeState extends State<JournalHome> with WidgetsBindingObserver {
       }
     }
 
-    final still = MediaQuery.disableAnimationsOf(context);
-    return MouseRegion(
-      onExit: (_) => _pointer.value = null,
-      onHover: still ? null : (event) => _pointer.value = event.position,
-      child: LayoutBuilder(
+    return _watch(
+      LayoutBuilder(
         builder: (context, bounds) {
           final width = bounds.maxWidth;
           final compact = bounds.maxHeight < 745;

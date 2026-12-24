@@ -10,7 +10,7 @@ import '../training/pilot.dart';
 import 'components.dart';
 import 'format.dart';
 
-const _version = '1.3.0-dev.6 (20)';
+const _version = '1.3.0-dev.7 (21)';
 
 class AboutAxon extends StatelessWidget {
   const AboutAxon({super.key, required this.log, required this.armor});
